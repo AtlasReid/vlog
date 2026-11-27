@@ -1,7 +1,7 @@
 const base = new URL(self.registration.scope);
 const cachePrefix = `atlas-reid-video-log:${encodeURIComponent(base.href)}:`;
 // Keep the page's data-pwa-version in step with the cached assets.
-const version = '36';
+const version = '37';
 const cacheName = cachePrefix + version;
 const files = [
   'index.html', 'styles.css', 'app.mjs', 'frame.mjs', 'capture.mjs', 'karaoke.mjs',

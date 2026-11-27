@@ -4,6 +4,7 @@ import { createKaraokeReader, parsePrompterScript } from './karaoke.mjs';
 import { blankSettings, sampleSettings, timingDefaults, validTiming, validateSettings } from './settings.mjs';
 
 const byId = id => document.getElementById(id);
+const copyrightYear = byId('copyright-year');
 const canvas = byId('frame');
 const context = canvas.getContext('2d');
 const entry = byId('entry');
@@ -534,6 +535,8 @@ function describeFrame(details, frame, expansion, spotlighted) {
 function draw(now = new Date()) {
   clearTimeout(tick);
   cancelAnimationFrame(animationFrame);
+  const year = String(now.getFullYear());
+  if (copyrightYear && copyrightYear.textContent !== year) copyrightYear.textContent = year;
   const details = logDetails();
   const time = performance.now();
   const live = cameraState === 'ready' || cameraState === 'recording';
