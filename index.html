@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en-GB" data-pwa-version="36">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F8F7F3">
+  <meta name="color-scheme" content="light">
+  <title>Video log recorder | Atlas Reid</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./welcome.mjs"></script>
+  <script type="module" src="./pwa.mjs"></script>
+</head>
+<body>
+  <svg class="icon-definitions" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="icon-chevron" viewBox="0 0 16 16"><path d="m3.5 6 4.5 4.5L12.5 6"/></symbol>
+      <symbol id="icon-next" viewBox="0 0 16 16"><path d="M2 8h11m-4.5-4.5L13 8l-4.5 4.5"/></symbol>
+      <symbol id="icon-camera" viewBox="0 0 24 24"><rect x="2.5" y="5" width="13" height="14" rx="2"/><path d="m15.5 10 6-3v10l-6-3z"/></symbol>
+      <symbol id="icon-outline" viewBox="0 0 24 24"><path d="M9 5h12M9 12h9M9 19h11"/><circle cx="3.5" cy="5" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="19" r="1"/></symbol>
+      <symbol id="icon-script" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13.5" rx="2"/><path d="M6.5 8.5h11m-11 4h7m-1.5 5V21m-4 0h8"/></symbol>
+      <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M3 6h5m5 0h8M3 12h10m5 0h3M3 18h3m5 0h10"/><circle cx="10.5" cy="6" r="2.3"/><circle cx="15.5" cy="12" r="2.3"/><circle cx="8.5" cy="18" r="2.3"/></symbol>
+      <symbol id="icon-settings-save" viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M4 15v4a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4"/></symbol>
+      <symbol id="icon-settings-load" viewBox="0 0 24 24"><path d="M3 16V6a1.5 1.5 0 0 1 1.5-1.5H9L11 7h7.5A1.5 1.5 0 0 1 20 8.5V10M3 18l2.5-7h16l-2.5 8H4a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="icon-guide" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/></symbol>
+    </defs>
+  </svg>
+  <header class="masthead">
+    <a class="wordmark" href="https://atlasreid.com/" aria-label="Atlas Reid home.">Atlas Reid<span>.</span></a>
+    <nav id="workspace-menu" aria-label="Recorder setup">
+      <button id="open-welcome" type="button" aria-label="Welcome &amp; controls" title="Welcome &amp; controls"><svg aria-hidden="true"><use href="#icon-guide"/></svg><span>Welcome &amp; controls</span></button>
+      <button id="save-settings" type="button" aria-label="Save settings" title="Save settings"><svg aria-hidden="true"><use href="#icon-settings-save"/></svg><span>Save<span class="nav-detail"> settings</span></span></button>
+      <button id="load-settings" type="button" aria-label="Load settings" title="Load settings"><svg aria-hidden="true"><use href="#icon-settings-load"/></svg><span>Load<span class="nav-detail"> settings</span></span></button>
+    </nav>
+  </header>
+  <input type="file" id="settings-file" accept=".json,application/json" hidden>
+  <dialog id="welcome" aria-labelledby="welcome-heading" hidden>
+    <button id="dismiss-welcome" type="button" aria-label="Close welcome" title="Close welcome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    <div class="welcome-hero">
+      <div class="welcome-intro">
+        <h2 id="welcome-heading" tabindex="-1">Welcome to the recorder</h2>
+        <p>Record a video log with your talking points, location and local time built into the picture.</p>
+        <div class="welcome-actions">
+          <button id="continue-setup" class="welcome-primary" type="button" hidden>Continue current setup <svg aria-hidden="true"><use href="#icon-next"/></svg></button>
+          <button id="start-example" class="welcome-primary" type="button">Try the example <svg aria-hidden="true"><use href="#icon-next"/></svg></button>
+          <button id="start-blank" type="button">Start blank</button>
+          <button id="welcome-load" type="button"><svg aria-hidden="true"><use href="#icon-settings-load"/></svg>Load settings</button>
+        </div>
+        <div id="welcome-existing" hidden>Opening another setup replaces your current one. <button id="welcome-save" type="button">Save a copy</button></div>
+        <p id="welcome-status" role="status" aria-atomic="true"></p>
+      </div>
+      <figure class="welcome-example">
+        <div class="welcome-frame">
+          <img id="harbour-sample" src="./harbour.webp" alt="A green fishing boat moored alongside a harbour quay." width="1600" height="900">
+          <canvas id="welcome-frame" width="1920" height="1080" aria-hidden="true" hidden></canvas>
+        </div>
+        <figcaption><span><strong>Harbour field log</strong> <span class="sample-type">Example frame</span></span><span class="sample-format">1920 × 1080</span></figcaption>
+      </figure>
+    </div>
+    <section class="welcome-controls" aria-labelledby="welcome-controls-title">
+      <h2 id="welcome-controls-title">Recorder controls</h2>
+      <div class="control-overview">
+        <section><h3><svg aria-hidden="true"><use href="#icon-camera"/></svg>Camera &amp; recording</h3><p>Record and download a take. Mute the mic, freeze the camera picture or switch it to black while the log stays on screen.</p></section>
+        <section><h3><svg aria-hidden="true"><use href="#icon-outline"/></svg>Outline &amp; spotlight</h3><p>Select a talking point for the on-screen outline. Spotlight the title or heading when it needs emphasis.</p></section>
+        <section><h3><svg aria-hidden="true"><use href="#icon-script"/></svg>Teleprompter</h3><p>Read a private script near the camera. Karaoke cues can change the outline as you read.</p></section>
+        <section><h3><svg aria-hidden="true"><use href="#icon-sliders"/></svg>Log &amp; settings</h3><p>Adjust the byline and timing. Save settings as a JSON file to reuse your outline, script and preferences.</p></section>
+      </div>
+      <details id="welcome-guide">
+        <summary id="welcome-guide-toggle">Keyboard shortcut guide <svg class="disclosure-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></summary>
+        <div id="welcome-shortcuts" class="welcome-shortcuts"></div>
+      </details>
+    </section>
+  </dialog>
+  <aside id="floating-prompter" aria-label="Teleprompter" hidden>
+    <div id="prompter-viewport" tabindex="0" role="region" aria-label="Script reader"><div id="prompter-text"></div></div>
+  </aside>
+  <main id="recorder" aria-labelledby="recorder-heading">
+    <div class="frame-heading">
+      <h1 id="recorder-heading" tabindex="-1">Video log recorder</h1>
+      <p class="dimensions"><span>1920 × 1080</span><span>16:9</span></p>
+    </div>
+    <section class="preview-region" aria-label="Camera preview">
+      <div class="preview-stack">
+        <div class="artboard">
+          <canvas id="frame" width="1920" height="1080" role="img" aria-label="Main camera preview with a vlog HUD" aria-describedby="frame-description">The frame shows the recording timer, local time and date, and a bottom bar for the log details. A selected title appears in the bottom bar. Full outline lists the talking points. The selected title or topic can be spotlighted at middle-left.</canvas>
+        </div>
+        <div class="live-toolbar" role="group" aria-label="Live recording controls">
+          <button id="record-log" type="button" aria-describedby="camera-setup-hint" aria-keyshortcuts="R" title="Start recording (R)" disabled>
+            <svg class="record-icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="5"/><rect x="1" y="1" width="10" height="10" rx="1"/></svg>
+            <span id="record-label" class="control-label">Start recording</span>
+          </button>
+          <button id="mute-mic" type="button" aria-keyshortcuts="M" title="Mute mic (M)" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2.5" width="6" height="12.5" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3m-3.5 0h7"/><path class="mute-slash" d="M3 3l18 18"/></svg>
+            <span id="mute-label" class="control-label">Mute mic</span>
+          </button>
+          <div id="camera-controls" class="toolbar-group">
+            <button class="toolbar-group-toggle" type="button" aria-expanded="false" aria-controls="camera-options" title="Camera controls">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-camera"/></svg>
+              <span class="control-label">Camera</span>
+            </button>
+            <div id="camera-options" class="toolbar-group-options">
+              <fieldset class="camera-picture">
+                <legend class="sr-only">Camera picture</legend>
+                <div class="picture-options">
+                  <label title="Live camera picture"><input id="camera-live" type="radio" name="camera-picture" value="live" checked disabled><span>Live</span></label>
+                  <label title="Blank camera picture (B)"><input id="camera-blank" type="radio" name="camera-picture" value="blank" aria-keyshortcuts="B" disabled><span>Blank</span></label>
+                  <label title="Freeze camera picture (Shift+F)"><input id="camera-freeze" type="radio" name="camera-picture" value="freeze" aria-keyshortcuts="Shift+F" disabled><span>Freeze</span></label>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+          <button type="button" id="toggle-fullscreen" aria-pressed="false" aria-keyshortcuts="Z" title="Full screen (Z)">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="expand-icon" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="contract-icon" d="M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5"/></svg>
+            <span id="fullscreen-label" class="control-label">Full screen</span>
+          </button>
+          <button type="button" id="toggle-prompter" aria-expanded="false" aria-controls="prompter-panel floating-prompter" aria-keyshortcuts="Q" title="Teleprompter (Q)">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-script"/></svg>
+            <span class="control-label">Teleprompter</span>
+          </button>
+          <div id="spotlight-controls" class="toolbar-group">
+            <button class="toolbar-group-toggle" type="button" aria-expanded="false" aria-controls="spotlight-options" title="Spotlight controls">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/><circle cx="12" cy="12" r="3"/></svg>
+              <span class="control-label">Spotlight</span>
+            </button>
+            <div id="spotlight-options" class="toolbar-group-options">
+              <button id="spotlight-heading" class="spotlight-action" type="button" aria-keyshortcuts="S" title="Briefly spotlight the selected heading (S)" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 4H5a1 1 0 0 0-1 1v3.5m11.5-4.5H19a1 1 0 0 1 1 1v3.5M4 15.5V19a1 1 0 0 0 1 1h3.5m7 0H19a1 1 0 0 0 1-1v-3.5"/><circle cx="12" cy="12" r="3"/></svg>
+                <span class="control-label">Spotlight heading</span>
+              </button>
+              <button id="pin-spotlight" class="spotlight-action" type="button" aria-keyshortcuts="K" aria-pressed="false" title="Hold or release the spotlight (K)" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 3 7 7-3 1-2.5 5.5-3.5-1-6.5 6.5-1-1 6.5-6.5-1-3.5L14 6z"/></svg>
+                <span class="control-label">Hold spotlight</span>
+              </button>
+            </div>
+          </div>
+          <div id="outline-controls" class="toolbar-group">
+            <button class="toolbar-group-toggle" type="button" aria-expanded="false" aria-controls="outline-options" title="Outline controls">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-outline"/></svg>
+              <span class="control-label">Outline</span>
+            </button>
+            <div id="outline-options" class="toolbar-group-options">
+              <button id="open-outline" type="button" aria-controls="outline-panel" aria-expanded="false" aria-keyshortcuts="O" title="Open or close the outline (O)">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-outline"/></svg>
+                <span class="control-label">Outline panel</span>
+              </button>
+              <fieldset class="outline-display">
+                <legend class="sr-only">Outline display mode</legend>
+                <label title="Focus on the current heading (F)">
+                  <input id="outline-focus" type="radio" name="outline-display" value="focus" aria-keyshortcuts="F" checked>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4m3 0h11"/></svg><span class="control-label">Focus</span>
+                </label>
+                <label title="Keep the full outline on screen (V)">
+                  <input id="outline-full" type="radio" name="outline-display" value="full" aria-keyshortcuts="V">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h4m3 0h11M3 12h4m3 0h11M3 18h4m3 0h11"/></svg><span class="control-label">Full outline</span>
+                </label>
+              </fieldset>
+              <button id="next-topic" type="button" aria-keyshortcuts="N" title="Next topic (N)">
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-next"/></svg>
+                <span class="control-label">Next topic</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <video id="camera-source" class="sr-only" muted playsinline aria-hidden="true" tabindex="-1"></video>
+      <span id="frame-description" class="sr-only"></span>
+      <span id="spotlight-status" class="sr-only" role="status"></span>
+      <span id="outline-status" class="sr-only" role="status"></span>
+    </section>
+    <section class="outline-rail" aria-label="Outline editor and topics">
+      <section class="outline-panel" id="outline-panel" aria-labelledby="outline-title" hidden>
+        <div class="outline-heading">
+          <h2 id="outline-title">Outline</h2>
+          <span id="outline-position"></span>
+        </div>
+        <div id="outline-read">
+          <button id="select-title" type="button" aria-pressed="false" aria-keyshortcuts="H" data-keyhint="H" hidden>
+            <span class="title-label">Title</span><span id="title-value"></span>
+          </button>
+          <ol id="outline-list" aria-label="Talking points"></ol>
+          <div class="outline-actions">
+            <button id="edit-outline" type="button">Edit outline</button>
+          </div>
+        </div>
+        <form id="outline-edit" hidden>
+          <label class="outline-title-field" for="outline-title-text">
+            <span class="field-name">Title (optional)</span>
+            <input id="outline-title-text" type="text" maxlength="160" autocomplete="off">
+          </label>
+          <label for="outline-text">Talking points</label>
+          <span class="outline-hint" id="outline-hint">One heading per line, in the order you’ll cover them.</span>
+          <textarea id="outline-text" rows="4" aria-describedby="outline-hint" spellcheck="true"></textarea>
+          <div class="outline-actions">
+            <button id="cancel-outline" type="button">Cancel</button>
+            <button id="save-outline" class="outline-primary" type="submit">Save outline</button>
+          </div>
+        </form>
+      </section>
+    </section>
+    <section class="tools-rail" aria-label="Log tools and settings">
+      <p id="camera-setup-hint">Enable camera &amp; mic in Settings to record.</p>
+      <p id="record-status" role="status" aria-atomic="true"></p>
+      <div class="tools" role="group" aria-label="Canvas tools">
+        <button type="button" id="edit-card" aria-expanded="false" aria-controls="editor">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.2-.9L20 7.3a2.2 2.2 0 0 0-3.2-3.1L5 16zM14.7 6.2l3.1 3.1"/></svg>
+          Edit log details
+        </button>
+      </div>
+      <p id="fullscreen-status" role="status" aria-atomic="true"></p>
+      <p id="settings-status" role="status" aria-atomic="true"></p>
+      <section id="prompter-panel" aria-label="Teleprompter controls" hidden>
+        <label for="prompter-script" class="field-name">Script</label>
+        <textarea id="prompter-script" rows="3" placeholder="Type or paste your script" aria-describedby="prompter-hint"></textarea>
+        <p id="prompter-hint">Only you see this. Leave it blank to follow the selected outline item.</p>
+        <label for="prompter-cue-target" class="field-name">Outline cue</label>
+        <div class="prompter-cue-picker">
+          <select id="prompter-cue-target" aria-describedby="prompter-cue-hint"></select>
+          <button id="insert-prompter-cue" type="button" aria-label="Insert outline cue at cursor" title="Insert cue at cursor">Insert</button>
+        </div>
+        <p id="prompter-cue-hint">Insert a cue before the words where karaoke should switch the outline.</p>
+        <label for="prompter-speed" class="field-name">Speed</label>
+        <div class="prompter-pace">
+          <input type="range" id="prompter-speed" min="1" max="200" step="1" value="35">
+          <input type="number" id="prompter-speed-value" min="1" max="200" step="1" value="35" inputmode="numeric" aria-label="Exact speed" aria-describedby="prompter-speed-unit" title="Enter an exact speed">
+          <span id="prompter-speed-unit">px/s</span>
+        </div>
+        <label class="prompter-option"><input type="checkbox" id="prompter-hold">Hold to scroll</label>
+        <label class="prompter-option"><input type="checkbox" id="prompter-karaoke">Karaoke highlighting</label>
+        <div class="prompter-actions">
+          <button type="button" id="prompter-play" aria-keyshortcuts="W" data-keyhint="W" disabled><span id="prompter-play-label">Scroll</span></button>
+          <button type="button" id="prompter-restart" aria-keyshortcuts="U" data-keyhint="U" disabled>Restart</button>
+        </div>
+      </section>
+      <details id="recorder-settings">
+        <summary><svg class="disclosure-chevron" viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-chevron"/></svg>Settings</summary>
+        <div class="setup-tools" role="group" aria-label="Device and preview settings">
+          <button id="enable-camera" type="button" aria-keyshortcuts="C" data-keyhint="C">Enable camera &amp; mic</button>
+          <button type="button" id="add-still" aria-keyshortcuts="I" data-keyhint="I">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.3" cy="9.5" r="1.3"/><path d="m4 17 5-4.8 3.4 3.4 3.2-3.2 5.1 5.1"/></svg>
+            <span id="still-action">Add reference image</span>
+          </button>
+          <input id="still-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+          <button type="button" id="remove-still" aria-keyshortcuts="X" data-keyhint="X" hidden>Remove image</button>
+          <label class="tally-option" data-keyhint="T"><input type="checkbox" id="tally-preview" aria-keyshortcuts="T" checked>Preview REC indicator</label>
+          <button type="button" id="export-frame" class="export" aria-keyshortcuts="G" data-keyhint="G">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4.5-4.5L12 15l4.5-4.5M4.5 16v3A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg>
+            Save frame
+          </button>
+          <label class="shortcut-option"><input type="checkbox" id="enable-shortcuts" checked>Keyboard shortcuts</label>
+        </div>
+        <details id="animation-settings">
+          <summary id="timing-toggle"><svg class="disclosure-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg>Animation timing</summary>
+          <form id="timing-form" aria-describedby="timing-unit">
+            <p id="timing-unit">Times are in seconds. Set a fade or scroll to 0 for an instant transition.</p>
+            <div class="timing-groups">
+              <fieldset>
+                <legend>Outline</legend>
+                <label><span>Fade in</span><input type="number" id="timing-outlineFadeIn" min="0" step="0.01" value="0.2"></label>
+                <label><span>Hold</span><input type="number" id="timing-outlineHold" min="0" step="0.01" value="3"></label>
+                <label><span>Fade out</span><input type="number" id="timing-outlineFadeOut" min="0" step="0.01" value="0.45"></label>
+                <label><span>Topic scroll</span><input type="number" id="timing-topicScroll" min="0" step="0.01" value="0.42"></label>
+              </fieldset>
+              <fieldset>
+                <legend>Spotlight</legend>
+                <label><span>Fade in</span><input type="number" id="timing-spotlightFadeIn" min="0" step="0.01" value="0.25"></label>
+                <label><span>Timed hold</span><input type="number" id="timing-spotlightHold" min="0" step="0.01" value="3"></label>
+                <label><span>Fade out</span><input type="number" id="timing-spotlightFadeOut" min="0" step="0.01" value="0.45"></label>
+              </fieldset>
+            </div>
+            <button id="reset-timing" type="button">Restore default timings</button>
+          </form>
+        </details>
+        <div class="pwa-status" role="status" aria-atomic="true"><strong>PWA status</strong><span><span data-pwa-display>Browser tab</span> · <span data-pwa-offline>Checking offline access…</span></span></div>
+        <p id="reset-settings-hint">Restore display, timing, teleprompter and shortcut preferences. Your log details, outline and script stay in place.</p>
+        <div class="reset-actions">
+          <button id="reset-settings" type="button" aria-describedby="reset-settings-hint">Reset settings</button>
+          <button id="undo-reset-settings" type="button" hidden>Undo reset</button>
+        </div>
+        <p id="reset-settings-status" role="status" aria-atomic="true"></p>
+      </details>
+      <form id="editor" hidden>
+        <label><span class="field-name">Log entry</span><input id="entry" maxlength="96" autocomplete="off" placeholder="001"></label>
+        <label><span class="field-name">Location</span><input id="location" maxlength="96" autocomplete="off"></label>
+        <label><span class="field-name">Researcher</span><input id="researcher" maxlength="96" autocomplete="off"></label>
+        <button type="submit" id="done-details" class="done">Done</button>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+      <video id="recorded-log" controls playsinline preload="metadata" aria-label="Recorded video log" aria-keyshortcuts="P" hidden></video>
+      <p class="playback-shortcut" aria-hidden="true"><span data-keyhint="P">Play / pause</span></p>
+      <a id="download-log" aria-keyshortcuts="D" data-keyhint="D" download hidden>Download video</a>
+      <noscript>Enable JavaScript to open the design canvas.</noscript>
+    </section>
+  </main>
+</body>
+</html>
