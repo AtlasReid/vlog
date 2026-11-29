@@ -459,3 +459,134 @@ input[type="text"], input:not([type]) { width: 100%; height: 40px; border: 1px s
 }
 .pwa-status { display: grid; gap: 2px; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .pwa-status strong { color: var(--ink); font-size: 12px; font-weight: 600; }
+
+.picture-icon, .reader-action-icon, .camera-setup-icon, #reader-actions-slot:empty, #recording-feedback:empty { display: none; }
+
+/* The recording workspace also fits devices that keep the browser chrome visible. */
+html[data-recording-view] { overflow: hidden; scrollbar-gutter: auto; }
+html[data-recording-view] body {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100vh; height: 100dvh;
+  min-height: 0; margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
+}
+html[data-recording-view] :is(.masthead, .frame-heading, .site-footer, .tools-rail) { display: none; }
+html[data-recording-view] #recorder {
+  display: grid; grid-template: "preview" auto "outline" minmax(0, 1fr) / minmax(0, 1fr); gap: 4px;
+  flex: 1 1 0; min-height: 0; width: 100%; margin: 0; padding: 0; overflow: hidden;
+}
+html[data-recording-view] #recorder:has(#outline-panel[hidden]) { grid-template: "preview" minmax(0, 1fr) / minmax(0, 1fr); }
+html[data-recording-view] #recorder .outline-rail:has(#outline-panel[hidden]) { display: none; }
+html[data-recording-view] #recorder .preview-region { grid-area: preview; min-width: 0; min-height: 0; container-type: normal; }
+html[data-recording-view] #recorder .preview-stack { width: 100%; min-width: 0; margin: 0; }
+html[data-recording-view] #recorder .artboard { position: relative; width: 100%; margin-inline: auto; outline: 0; }
+
+html[data-recording-view] #recorder .live-toolbar {
+  display: grid; grid-template-columns: repeat(13, minmax(0, 72px)); grid-auto-rows: 44px;
+  justify-content: center; align-items: stretch; gap: 2px; margin-top: 4px; padding: 2px; border-radius: 5px;
+}
+html[data-recording-view] #recorder .toolbar-group,
+html[data-recording-view] #recorder .toolbar-group .toolbar-group-options { display: contents; }
+html[data-recording-view] #recorder .toolbar-group-toggle { display: none; }
+html[data-recording-view] #recorder .live-toolbar button,
+html[data-recording-view] #recorder .live-toolbar label {
+  width: 100%; height: 100%; min-width: 0; min-height: 0; margin: 0; padding: 0; justify-content: center;
+}
+html[data-recording-view] #recorder .camera-picture { grid-column: span 3; height: 100%; }
+html[data-recording-view] #recorder .outline-display { grid-column: span 2; }
+html[data-recording-view] #recorder :is(.picture-options, .outline-display) {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 100%;
+}
+html[data-recording-view] #recorder .live-toolbar :is(.control-label, .picture-options label > span),
+html[data-recording-view] #reader-actions-slot .reader-action-label {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+html[data-recording-view] .live-toolbar .picture-icon {
+  display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+html[data-recording-view] #record-log.needs-camera .camera-setup-icon { display: block; }
+html[data-recording-view] #record-log.needs-camera .record-icon { display: none; }
+@container preview (560px <= width < 570px) {
+  html[data-recording-view] #recorder .live-toolbar { column-gap: 0; }
+}
+@container preview (width < 560px) {
+  html[data-recording-view] #recorder .live-toolbar { grid-template-columns: repeat(7, minmax(0, 72px)); }
+  html[data-recording-view] #recorder #next-topic { grid-column: span 2; }
+}
+
+html[data-recording-view] #floating-prompter {
+  position: static; display: flex; flex: none; align-items: center; gap: 2px;
+  width: 100%; max-width: none; min-width: 0; margin: 0; transform: none; border: 0; border-radius: 0; box-shadow: none;
+}
+html[data-recording-view] #prompter-viewport {
+  flex: 1 1 auto; min-width: 0; max-height: calc(2.5em + 8px); font-size: clamp(16px, 2vw, 24px); line-height: 1.25;
+}
+html[data-recording-view] #prompter-text { padding: 4px clamp(8px, 1.2vw, 20px); }
+html[data-recording-view] #reader-actions-slot { flex: none; }
+html[data-recording-view] #reader-actions-slot .prompter-actions { display: flex; flex-wrap: nowrap; gap: 2px; margin: 0; padding: 2px; }
+html[data-recording-view] #reader-actions-slot button {
+  position: relative; width: 40px; height: 40px; min-height: 40px; padding: 0;
+  border-color: #74867c; color: var(--paper); background: transparent;
+}
+html[data-recording-view] #reader-actions-slot button:enabled:hover,
+html[data-recording-view] #reader-actions-slot button[aria-pressed="true"] { background: #415b51; }
+html[data-recording-view] #reader-actions-slot button:focus-visible { outline-color: var(--paper); outline-offset: -3px; }
+html[data-recording-view] #reader-actions-slot button::after { content: none; }
+html[data-recording-view]:has(#prompter-hold:checked) #reader-actions-slot #prompter-play {
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+html[data-recording-view] #reader-actions-slot .reader-action-icon { display: block; }
+.reader-action-icon .pause-shape, #prompter-play[aria-pressed="true"] .play-shape { display: none; }
+#prompter-play[aria-pressed="true"] .pause-shape { display: block; }
+
+html[data-recording-view] #recording-feedback {
+  position: absolute; right: 7px; bottom: 7px; display: flex; align-items: center; gap: 4px;
+  max-width: calc(100% - 14px); pointer-events: none;
+}
+html[data-recording-view] #recording-feedback #record-status,
+html[data-recording-view] #recording-feedback #download-log {
+  margin: 0; padding: 5px 8px; border-radius: 4px; background: rgba(27, 44, 41, .94); color: #fff;
+}
+html[data-recording-view] #recording-feedback:not([data-camera-state="error"], [data-camera-state="requesting"]) #record-status {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%);
+}
+html[data-recording-view] #recording-feedback #download-log { flex: none; min-height: 36px; pointer-events: auto; }
+html[data-recording-view] #recording-feedback:not([data-camera-state="idle"], [data-camera-state="error"]) #download-log { display: none; }
+
+html[data-recording-view] #recorder .outline-rail {
+  grid-area: outline; display: flex; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden;
+}
+html[data-recording-view] #recorder #outline-panel {
+  flex: 1 1 auto; min-height: 0; max-height: 100%; margin: 0; padding: 8px; overflow: hidden;
+}
+html[data-recording-view] #outline-read { flex: 1 1 auto; min-height: 0; }
+html[data-recording-view] #select-title { flex: none; margin-top: 3px; }
+html[data-recording-view] #recorder #outline-list { flex: 1 1 auto; min-height: 0; max-height: none; margin-block: 3px; overflow: auto; }
+html[data-recording-view] #outline-edit { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+@container (max-width: 235px) {
+  html[data-recording-view] #select-title { gap: 5px; padding-inline: 5px; }
+  html[data-recording-view] #select-title::after { content: none; }
+}
+
+@media (orientation: landscape) {
+  html[data-recording-view] #recorder {
+    display: flex; flex-direction: row; align-items: stretch; justify-content: center;
+    container: recording-workspace / size;
+  }
+  html[data-recording-view] #recorder .preview-region {
+    /* Give the outline the space left by a height-limited picture. Keep enough width for the controls. */
+    --control-width: 570px; --control-height: 54px;
+    flex: none;
+    width: min(calc(100% - clamp(168px, 22%, 360px) - 4px), max(var(--control-width), calc((100cqh - var(--control-height)) * 16 / 9)));
+    container: recording-area / size; display: flex; flex-direction: column; justify-content: center;
+  }
+  html[data-recording-view] #recorder:has(#outline-panel[hidden]) .preview-region { flex: 1 1 100%; width: 100%; }
+  html[data-recording-view] #recorder .outline-rail { flex: 1 1 0; max-width: min(50%, 520px); }
+  @container recording-workspace (width < 732px) {
+    html[data-recording-view] #recorder .preview-region { --control-width: 312px; --control-height: 100px; }
+  }
+  html[data-recording-view] #recorder .artboard { width: min(100%, max(0px, calc((100cqh - 54px) * 16 / 9))); }
+  @container recording-area (width < 560px) {
+    html[data-recording-view] #recorder .artboard { width: min(100%, max(0px, calc((100cqh - 100px) * 16 / 9))); }
+  }
+}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-GB" data-pwa-version="37">
+<html lang="en-GB" data-pwa-version="38">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -76,6 +76,7 @@
   </dialog>
   <aside id="floating-prompter" aria-label="Teleprompter" hidden>
     <div id="prompter-viewport" tabindex="0" role="region" aria-label="Script reader"><div id="prompter-text"></div></div>
+    <div id="reader-actions-slot"></div>
   </aside>
   <main id="recorder" aria-labelledby="recorder-heading">
     <div class="frame-heading">
@@ -86,10 +87,12 @@
       <div class="preview-stack">
         <div class="artboard">
           <canvas id="frame" width="1920" height="1080" role="img" aria-label="Main camera preview with a vlog HUD" aria-describedby="frame-description">The frame shows the recording timer, local time and date, and a bottom bar for the log details. A selected title appears in the bottom bar. Full outline lists the talking points. The selected title or topic can be spotlighted at middle-left.</canvas>
+          <div id="recording-feedback"></div>
         </div>
         <div class="live-toolbar" role="group" aria-label="Live recording controls">
           <button id="record-log" type="button" aria-describedby="camera-setup-hint" aria-keyshortcuts="R" title="Start recording (R)" disabled>
             <svg class="record-icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="5"/><rect x="1" y="1" width="10" height="10" rx="1"/></svg>
+            <svg class="camera-setup-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-camera"/><path d="M6.5 12h5m-2.5-2.5v5"/></svg>
             <span id="record-label" class="control-label">Start recording</span>
           </button>
           <button id="mute-mic" type="button" aria-keyshortcuts="M" title="Mute mic (M)" aria-pressed="false" disabled>
@@ -105,9 +108,18 @@
               <fieldset class="camera-picture">
                 <legend class="sr-only">Camera picture</legend>
                 <div class="picture-options">
-                  <label title="Live camera picture"><input id="camera-live" type="radio" name="camera-picture" value="live" checked disabled><span>Live</span></label>
-                  <label title="Blank camera picture (B)"><input id="camera-blank" type="radio" name="camera-picture" value="blank" aria-keyshortcuts="B" disabled><span>Blank</span></label>
-                  <label title="Freeze camera picture (Shift+F)"><input id="camera-freeze" type="radio" name="camera-picture" value="freeze" aria-keyshortcuts="Shift+F" disabled><span>Freeze</span></label>
+                  <label title="Live camera picture">
+                    <input id="camera-live" type="radio" name="camera-picture" value="live" aria-label="Live camera picture" checked disabled>
+                    <svg class="picture-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-camera"/></svg><span>Live</span>
+                  </label>
+                  <label title="Blank camera picture (B)">
+                    <input id="camera-blank" type="radio" name="camera-picture" value="blank" aria-label="Blank camera picture" aria-keyshortcuts="B" disabled>
+                    <svg class="picture-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.5 5H14a2 2 0 0 1 2 2v4l5-3v9l-5-3M3 7.5V17a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2.5M3 3l18 18"/></svg><span>Blank</span>
+                  </label>
+                  <label title="Freeze camera picture (Shift+F)">
+                    <input id="camera-freeze" type="radio" name="camera-picture" value="freeze" aria-label="Freeze camera picture" aria-keyshortcuts="Shift+F" disabled>
+                    <svg class="picture-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2v20m-8.7-15 17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3.8 10.5l3.4-.9-.9-3.4m14 7.3-3.5.9.9 3.4M6.3 17.8l.9-3.4-3.4-.9m14-7.3-.9 3.4 3.4.9"/></svg><span>Freeze</span>
+                  </label>
                 </div>
               </fieldset>
             </div>
@@ -143,7 +155,7 @@
             </button>
             <div id="outline-options" class="toolbar-group-options">
               <button id="open-outline" type="button" aria-controls="outline-panel" aria-expanded="false" aria-keyshortcuts="O" title="Open or close the outline (O)">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-outline"/></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M10 4v16m-5-11h2m-2 4h2"/></svg>
                 <span class="control-label">Outline panel</span>
               </button>
               <fieldset class="outline-display">
@@ -230,8 +242,14 @@
         <label class="prompter-option"><input type="checkbox" id="prompter-hold">Hold to scroll</label>
         <label class="prompter-option"><input type="checkbox" id="prompter-karaoke">Karaoke highlighting</label>
         <div class="prompter-actions">
-          <button type="button" id="prompter-play" aria-keyshortcuts="W" data-keyhint="W" disabled><span id="prompter-play-label">Scroll</span></button>
-          <button type="button" id="prompter-restart" aria-keyshortcuts="U" data-keyhint="U" disabled>Restart</button>
+          <button type="button" id="prompter-play" aria-keyshortcuts="W" data-keyhint="W" disabled>
+            <svg class="reader-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="play-shape" d="M7 4.5v15l12-7.5z"/><path class="pause-shape" d="M8 5v14m8-14v14"/></svg>
+            <span id="prompter-play-label" class="reader-action-label">Scroll</span>
+          </button>
+          <button type="button" id="prompter-restart" aria-keyshortcuts="U" data-keyhint="U" title="Restart script" disabled>
+            <svg class="reader-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 5v14m12-14L7 12l10.5 7z"/></svg>
+            <span class="reader-action-label">Restart</span>
+          </button>
         </div>
       </section>
       <details id="recorder-settings">

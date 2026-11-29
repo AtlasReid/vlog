@@ -742,6 +742,7 @@ titleButton.addEventListener('click', selectTitle);
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229 || outlinePanel.hidden ||
       !(outlinePanel.contains(event.target) || event.target === outlineButton)) return;
+  event.preventDefault();
   setOutlineOpen(false);
   focusToolbarControl(outlineButton);
 });
@@ -803,7 +804,7 @@ buildTopicList();
 setOutlineEditing(!topics.length && !logTitle);
 if (wideWorkspace.matches) setOutlineOpen(true, false);
 wideWorkspace.addEventListener('change', ({ matches }) => {
-  if (matches && !outlineVisibilityChosen) setOutlineOpen(true, false);
+  if (matches && !recordingViewActive() && !outlineVisibilityChosen) setOutlineOpen(true, false);
 });
 
 function setEditor(open) {
@@ -932,10 +933,15 @@ function labelAction(button, label, text) {
 
 function syncSourceControls() {
   const active = cameraState === 'ready' || cameraState === 'recording';
+  const needsCamera = recordingViewActive() && (cameraState === 'idle' || cameraState === 'error');
+  recordButton.disabled = !active && !needsCamera;
+  recordButton.classList.toggle('needs-camera', needsCamera);
   labelAction(recordButton, recordLabel, cameraState === 'recording' ? 'Stop recording' :
-    cameraState === 'finishing' ? 'Finishing…' : 'Start recording');
+    cameraState === 'finishing' ? 'Finishing…' : needsCamera ? 'Enable camera & mic' : 'Start recording');
+  const feedback = byId('recording-feedback');
+  if (feedback) feedback.dataset.cameraState = cameraState;
   if (cameraSetupHint) {
-    cameraSetupHint.hidden = cameraState !== 'idle' || recordingUrl !== null;
+    cameraSetupHint.hidden = recordingViewActive() || cameraState !== 'idle' || recordingUrl !== null;
     if (cameraSetupHint.hidden) recordButton.removeAttribute('aria-describedby');
     else recordButton.setAttribute('aria-describedby', cameraSetupHint.id);
   }
@@ -997,7 +1003,6 @@ function setCameraState(state, message) {
   syncSourceControls();
   cameraButton.textContent = requesting ? 'Cancel' : live ? 'Turn off camera' : 'Enable camera & mic';
   cameraButton.disabled = finishing;
-  recordButton.disabled = !live;
   recordButton.setAttribute('aria-pressed', String(state === 'recording'));
   tally.disabled = byId('add-still').disabled = byId('remove-still').disabled = requesting || live || finishing;
   if (state === 'recording' || finishing) window.addEventListener('beforeunload', warnDuringRecording);
@@ -1095,7 +1100,8 @@ cameraButton.addEventListener('click', () => {
   else if (cameraState !== 'finishing') openCamera();
 });
 recordButton.addEventListener('click', () => {
-  if (cameraState === 'ready') startRecording();
+  if (recordingViewActive() && (cameraState === 'idle' || cameraState === 'error')) openCamera();
+  else if (cameraState === 'ready') startRecording();
   else if (cameraState === 'recording') finishRecording();
 });
 capture.addEventListener('interrupted', ({ detail }) => {
@@ -1124,53 +1130,100 @@ const fullscreenButton = byId('toggle-fullscreen');
 const fullscreenLabel = byId('fullscreen-label');
 const fullscreenStatus = byId('fullscreen-status');
 const workspaceRoot = document.documentElement;
-let fullscreenPending = false;
+const relocatedControls = [
+  [document.querySelector('.prompter-actions'), byId('reader-actions-slot')],
+  [recordStatus, byId('recording-feedback')],
+  [downloadLog, byId('recording-feedback')]
+].filter(([node, slot]) => node && slot).map(([node, slot]) => {
+  const origin = document.createComment('Recording view control');
+  node.before(origin);
+  return { node, slot, origin };
+});
+let priorOutline;
+let viewRevision = 0;
+let nativePending = false;
+let requestedNativeExit = false;
+let nativeActive = workspaceIsFullscreen();
+
+function recordingViewActive() {
+  return document.documentElement.hasAttribute('data-recording-view');
+}
 
 function workspaceIsFullscreen() {
   return (document.fullscreenElement || document.webkitFullscreenElement) === workspaceRoot;
 }
 
-function syncFullscreen() {
-  const active = workspaceIsFullscreen();
-  const changed = fullscreenButton.getAttribute('aria-pressed') !== String(active);
+function setRecordingView(active) {
+  if (active === recordingViewActive()) return;
+  const focused = document.activeElement;
+  viewRevision++;
+  if (active) priorOutline = { open: !outlinePanel.hidden, chosen: outlineVisibilityChosen };
+  workspaceRoot.toggleAttribute('data-recording-view', active);
+  for (const { node, slot, origin } of relocatedControls) {
+    if (active) slot.append(node);
+    else origin.after(node);
+  }
+  setOutlineOpen(active || priorOutline.open, false);
+  if (!active) outlineVisibilityChosen = priorOutline.chosen;
+  syncSourceControls();
   fullscreenButton.setAttribute('aria-pressed', String(active));
   labelAction(fullscreenButton, fullscreenLabel, active ? 'Exit full screen' : 'Full screen');
-  if (changed) fullscreenStatus.textContent = active ? 'Entered full screen.' : 'Exited full screen.';
+  fullscreenStatus.textContent = active ? 'Entered recording view.' : 'Exited recording view.';
+  if (focused && focused !== document.body && focused.getClientRects().length) {
+    if (document.activeElement === document.body) focused.focus({ preventScroll: true });
+  } else fullscreenButton.focus({ preventScroll: true });
 }
 
-function reportFullscreenError() {
-  syncFullscreen();
-  fullscreenStatus.textContent = workspaceIsFullscreen()
-    ? 'Use your browser’s full screen control or press Escape to exit.'
-    : 'Full screen is unavailable here. Open the recorder in its own browser window and maximise it.';
-}
-
-fullscreenButton.addEventListener('click', async () => {
-  if (fullscreenPending) return;
-  const exiting = workspaceIsFullscreen();
-  const action = exiting
-    ? document.exitFullscreen || document.webkitExitFullscreen
-    : workspaceRoot.requestFullscreen || workspaceRoot.webkitRequestFullscreen;
-  if (!action) {
-    reportFullscreenError();
-    return;
+function observeNativeFullscreen() {
+  const active = workspaceIsFullscreen();
+  if (nativeActive === active) return;
+  nativeActive = active;
+  if (!active) {
+    if (!requestedNativeExit && recordingViewActive()) setRecordingView(false);
+    requestedNativeExit = false;
+  } else if (!recordingViewActive()) {
+    // A delayed browser grant can arrive after the presenter has already closed the view.
+    syncNativeFullscreen();
   }
-  fullscreenPending = true;
-  fullscreenButton.setAttribute('aria-busy', 'true');
+}
+
+async function syncNativeFullscreen() {
+  const entering = recordingViewActive();
+  if (nativePending || entering === workspaceIsFullscreen()) return;
+  if (entering && (navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
+  const owner = entering ? workspaceRoot : document;
+  const action = entering ? owner.requestFullscreen || owner.webkitRequestFullscreen :
+    owner.exitFullscreen || owner.webkitExitFullscreen;
+  if (!action) return;
+  const revision = viewRevision;
+  nativePending = true;
+  if (!entering) requestedNativeExit = true;
   try {
-    await action.call(exiting ? document : workspaceRoot);
-    syncFullscreen();
+    await action.call(owner);
   } catch {
-    reportFullscreenError();
+    // The recording layout also works in browsers and embeds that deny native fullscreen.
+    if (!entering) requestedNativeExit = false;
   } finally {
-    fullscreenPending = false;
-    fullscreenButton.removeAttribute('aria-busy');
+    nativePending = false;
+    observeNativeFullscreen();
+    if (revision !== viewRevision) syncNativeFullscreen();
   }
+}
+
+fullscreenButton.addEventListener('click', () => {
+  setRecordingView(!recordingViewActive());
+  syncNativeFullscreen();
 });
-for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, syncFullscreen);
-for (const type of ['fullscreenerror', 'webkitfullscreenerror']) document.addEventListener(type, reportFullscreenError);
-window.addEventListener('pageshow', syncFullscreen);
-syncFullscreen();
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.key !== 'Escape' || event.isComposing || event.repeat ||
+      !recordingViewActive() || (welcome && !welcome.hidden)) return;
+  if (event.target.closest?.('.toolbar-group')?.querySelector('.toolbar-group-toggle[aria-expanded="true"]')) return;
+  event.preventDefault();
+  setRecordingView(false);
+  syncNativeFullscreen();
+});
+for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, observeNativeFullscreen);
+window.addEventListener('pageshow', observeNativeFullscreen);
 
 const shortcutsEnabled = byId('enable-shortcuts');
 const shortcutSetting = 'atlasreid-video-log-shortcuts-enabled';
@@ -1575,6 +1628,7 @@ document.addEventListener('keydown', event => {
   }
   resetTopicDigits();
   const control = shortcutControls.get(shortcut);
+  if (recordingViewActive() && control?.closest('.tools-rail') && control !== cameraButton) return;
   if (control && !control.disabled) {
     event.preventDefault();
     activateShortcut(control);

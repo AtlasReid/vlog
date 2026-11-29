@@ -6,7 +6,7 @@ const guide = [
     ['enable-camera', 'Enable or turn off camera and mic'], ['record-log', 'Start or stop a take'],
     ['mute-mic', 'Mute or unmute the microphone'], ['camera-blank', 'Switch between black and live video'],
     ['camera-freeze', 'Freeze or resume live video'], ['recorded-log', 'Play or pause the last take'], ['download-log', 'Download the recorded video'],
-    ['toggle-fullscreen', 'Enter or exit full screen'], ['tally-preview', 'Preview the REC indicator'],
+    ['toggle-fullscreen', 'Enter or exit the full-screen recording layout'], ['tally-preview', 'Preview the REC indicator'],
     ['add-still', 'Add or replace a reference image'], ['remove-still', 'Remove the reference image'],
     ['export-frame', 'Save the composed frame as a PNG']
   ]],
