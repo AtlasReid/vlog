@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-GB" data-pwa-version="38">
+<html lang="en-GB" data-pwa-version="43">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -33,10 +33,9 @@
     <nav id="workspace-menu" aria-label="Recorder setup">
       <button id="open-welcome" type="button" aria-label="Welcome &amp; controls" title="Welcome &amp; controls"><svg aria-hidden="true"><use href="#icon-guide"/></svg><span>Welcome &amp; controls</span></button>
       <button id="save-settings" type="button" aria-label="Save settings" title="Save settings"><svg aria-hidden="true"><use href="#icon-settings-save"/></svg><span>Save<span class="nav-detail"> settings</span></span></button>
-      <button id="load-settings" type="button" aria-label="Load settings" title="Load settings"><svg aria-hidden="true"><use href="#icon-settings-load"/></svg><span>Load<span class="nav-detail"> settings</span></span></button>
+      <button id="load-settings" type="button" aria-label="Load settings" title="Load settings" aria-haspopup="dialog" aria-controls="load-settings-dialog"><svg aria-hidden="true"><use href="#icon-settings-load"/></svg><span>Load<span class="nav-detail"> settings</span></span></button>
     </nav>
   </header>
-  <input type="file" id="settings-file" accept=".json,application/json" hidden>
   <dialog id="welcome" aria-labelledby="welcome-heading" hidden>
     <button id="dismiss-welcome" type="button" aria-label="Close welcome" title="Close welcome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     <div class="welcome-hero">
@@ -47,7 +46,7 @@
           <button id="continue-setup" class="welcome-primary" type="button" hidden>Continue current setup <svg aria-hidden="true"><use href="#icon-next"/></svg></button>
           <button id="start-example" class="welcome-primary" type="button">Try the example <svg aria-hidden="true"><use href="#icon-next"/></svg></button>
           <button id="start-blank" type="button">Start blank</button>
-          <button id="welcome-load" type="button"><svg aria-hidden="true"><use href="#icon-settings-load"/></svg>Load settings</button>
+          <button id="welcome-load" type="button" aria-haspopup="dialog" aria-controls="load-settings-dialog"><svg aria-hidden="true"><use href="#icon-settings-load"/></svg>Load settings</button>
         </div>
         <div id="welcome-existing" hidden>Opening another setup replaces your current one. <button id="welcome-save" type="button">Save a copy</button></div>
         <p id="welcome-status" role="status" aria-atomic="true"></p>
@@ -74,9 +73,31 @@
       </details>
     </section>
   </dialog>
+  <dialog id="load-settings-dialog" aria-labelledby="load-settings-heading" aria-describedby="load-settings-hint">
+    <div class="load-dialog-heading">
+      <h2 id="load-settings-heading" tabindex="-1">Load settings</h2>
+      <button id="close-load-settings" type="button">Cancel</button>
+    </div>
+    <p id="load-settings-hint">Loading settings replaces your current recorder setup.</p>
+    <div class="load-settings-options">
+      <button id="load-settings-file" type="button"><svg aria-hidden="true"><use href="#icon-settings-load"/></svg>Load from file</button>
+      <button id="load-settings-clipboard" type="button" aria-expanded="false" aria-controls="load-settings-paste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>Paste from clipboard</button>
+      <button id="copy-settings-instructions" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15.5 5V4.5A1.5 1.5 0 0 0 14 3H5a2 2 0 0 0-2 2v10a1.5 1.5 0 0 0 1.5 1.5H5"/></svg>Copy instructions for an AI</button>
+    </div>
+    <input type="file" id="settings-file" accept=".json,application/json" hidden>
+    <form id="load-settings-paste" class="load-settings-field" hidden>
+      <label for="load-settings-json">Settings JSON</label>
+      <textarea id="load-settings-json" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <button id="submit-load-settings" type="submit">Load settings</button>
+    </form>
+    <div id="settings-instructions-fallback" class="load-settings-field" hidden>
+      <label for="settings-ai-instructions">AI instructions to copy</label>
+      <textarea id="settings-ai-instructions" rows="4" readonly spellcheck="false"></textarea>
+    </div>
+    <p id="load-settings-status" role="status" aria-atomic="true"></p>
+  </dialog>
   <aside id="floating-prompter" aria-label="Teleprompter" hidden>
     <div id="prompter-viewport" tabindex="0" role="region" aria-label="Script reader"><div id="prompter-text"></div></div>
-    <div id="reader-actions-slot"></div>
   </aside>
   <main id="recorder" aria-labelledby="recorder-heading">
     <div class="frame-heading">
@@ -128,7 +149,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="expand-icon" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="contract-icon" d="M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5"/></svg>
             <span id="fullscreen-label" class="control-label">Full screen</span>
           </button>
-          <button type="button" id="toggle-prompter" aria-expanded="false" aria-controls="prompter-panel floating-prompter" aria-keyshortcuts="Q" title="Teleprompter (Q)">
+          <button type="button" id="toggle-prompter" aria-expanded="false" aria-controls="prompter-panel floating-prompter reader-actions-slot" aria-keyshortcuts="Q" title="Teleprompter (Q)">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-script"/></svg>
             <span class="control-label">Teleprompter</span>
           </button>
@@ -175,6 +196,11 @@
               </button>
             </div>
           </div>
+          <button type="button" id="open-reader-settings" aria-expanded="false" aria-controls="reader-settings-panel" title="Teleprompter settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-sliders"/></svg>
+            <span class="control-label">Settings</span>
+          </button>
+          <div id="reader-actions-slot" role="group" aria-label="Teleprompter and outline controls" hidden></div>
         </div>
       </div>
       <video id="camera-source" class="sr-only" muted playsinline aria-hidden="true" tabindex="-1"></video>
@@ -182,7 +208,7 @@
       <span id="spotlight-status" class="sr-only" role="status"></span>
       <span id="outline-status" class="sr-only" role="status"></span>
     </section>
-    <section class="outline-rail" aria-label="Outline editor and topics">
+    <section class="outline-rail" aria-label="Outline and teleprompter settings">
       <section class="outline-panel" id="outline-panel" aria-labelledby="outline-title" hidden>
         <div class="outline-heading">
           <h2 id="outline-title">Outline</h2>
@@ -210,6 +236,15 @@
             <button id="save-outline" class="outline-primary" type="submit">Save outline</button>
           </div>
         </form>
+      </section>
+      <section class="outline-panel" id="reader-settings-panel" aria-labelledby="reader-settings-heading" hidden>
+        <div class="outline-heading">
+          <h2 id="reader-settings-heading" tabindex="-1">Teleprompter layout</h2>
+          <button type="button" id="close-reader-settings" aria-label="Close teleprompter settings" title="Close teleprompter settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div id="reader-settings-slot"></div>
       </section>
     </section>
     <section class="tools-rail" aria-label="Log tools and settings">
@@ -269,6 +304,32 @@
           </button>
           <label class="shortcut-option"><input type="checkbox" id="enable-shortcuts" checked>Keyboard shortcuts</label>
         </div>
+        <details id="prompter-appearance">
+          <summary><svg class="disclosure-chevron" viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-chevron"/></svg>Teleprompter layout</summary>
+          <label class="prompter-option"><input type="checkbox" id="prompter-auto-width" checked>Automatic width</label>
+          <div class="reader-sliders">
+            <div>
+              <label for="prompter-width">Width</label><output id="prompter-width-value" for="prompter-width" aria-hidden="true">Auto</output>
+              <input type="range" id="prompter-width" min="25" max="100" step="1" value="100">
+            </div>
+            <div>
+              <label for="prompter-height">Height</label><output id="prompter-height-value" for="prompter-height" aria-hidden="true">100%</output>
+              <input type="range" id="prompter-height" min="60" max="160" step="1" value="100">
+            </div>
+            <div>
+              <label for="prompter-offset-x">Horizontal position</label><output id="prompter-offset-x-value" for="prompter-offset-x" aria-hidden="true">Centre</output>
+              <input type="range" id="prompter-offset-x" min="-100" max="100" step="1" value="0">
+            </div>
+            <div>
+              <label for="prompter-offset-y">Vertical position</label><output id="prompter-offset-y-value" for="prompter-offset-y" aria-hidden="true">Top</output>
+              <input type="range" id="prompter-offset-y" min="0" max="100" step="1" value="0">
+            </div>
+            <div>
+              <label for="prompter-font-scale">Text size</label><output id="prompter-font-scale-value" for="prompter-font-scale" aria-hidden="true">100%</output>
+              <input type="range" id="prompter-font-scale" min="75" max="175" step="1" value="100">
+            </div>
+          </div>
+        </details>
         <details id="animation-settings">
           <summary id="timing-toggle"><svg class="disclosure-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg>Animation timing</summary>
           <form id="timing-form" aria-describedby="timing-unit">
@@ -291,7 +352,6 @@
             <button id="reset-timing" type="button">Restore default timings</button>
           </form>
         </details>
-        <div class="pwa-status" role="status" aria-atomic="true"><strong>PWA status</strong><span><span data-pwa-display>Browser tab</span> · <span data-pwa-offline>Checking offline access…</span></span></div>
         <p id="reset-settings-hint">Restore display, timing, teleprompter and shortcut preferences. Your log details, outline and script stay in place.</p>
         <div class="reset-actions">
           <button id="reset-settings" type="button" aria-describedby="reset-settings-hint">Reset settings</button>
@@ -312,6 +372,22 @@
       <noscript>Enable JavaScript to open the design canvas.</noscript>
     </section>
   </main>
-  <footer class="site-footer">© Kai Atlas Reid 2025 – <span id="copyright-year">2026</span></footer>
+  <footer class="site-footer">
+    <div class="footer-row">
+      <span>© Kai Atlas Reid 2025 – <span id="copyright-year">2026</span></span>
+      <div class="footer-utilities" role="group" aria-label="App status and controls">
+        <div class="footer-app-status" role="status" aria-atomic="true">
+          <span>Version <span data-pwa-version-label>…</span></span>
+          <span data-pwa-display>Browser tab</span>
+          <span data-pwa-offline>Checking offline access…</span>
+        </div>
+        <div class="footer-actions">
+          <button id="check-updates" type="button" disabled>Check for updates</button>
+          <button id="restart-app" type="button" disabled>Restart app</button>
+        </div>
+      </div>
+    </div>
+    <p id="update-status" class="footer-feedback" role="status" aria-atomic="true"></p>
+  </footer>
 </body>
 </html>

@@ -1,7 +1,7 @@
 import { peerOpacity, renderFrame } from './frame.mjs';
 import { VideoCapture } from './capture.mjs';
 import { createKaraokeReader, parsePrompterScript } from './karaoke.mjs';
-import { blankSettings, sampleSettings, timingDefaults, validTiming, validateSettings } from './settings.mjs';
+import { blankSettings, prompterLayout, sampleSettings, settingsPrompt, timingDefaults, validTiming, validateSettings } from './settings.mjs';
 
 const byId = id => document.getElementById(id);
 const copyrightYear = byId('copyright-year');
@@ -26,6 +26,7 @@ const recordStatus = byId('record-status');
 const cameraSetupHint = byId('camera-setup-hint');
 const playback = byId('recorded-log');
 const downloadLog = byId('download-log');
+const restartApp = byId('restart-app');
 const capture = new VideoCapture();
 const outlineButton = byId('open-outline');
 const outlinePanel = byId('outline-panel');
@@ -61,6 +62,7 @@ let frozenPicture = null;
 let cameraGeneration = 0;
 let recordingStartedAt = null;
 let recordingUrl = null;
+let preparingRestart = false;
 
 function readSaved(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -159,6 +161,7 @@ function setupPrompter() {
   if (!toggle) return null;
   const panel = byId('prompter-panel');
   const reader = byId('floating-prompter');
+  const playbackSlot = byId('reader-actions-slot');
   const viewport = byId('prompter-viewport');
   const text = byId('prompter-text');
   const script = byId('prompter-script');
@@ -168,8 +171,16 @@ function setupPrompter() {
   const hold = byId('prompter-hold');
   const karaoke = byId('prompter-karaoke');
   const play = byId('prompter-play');
+  const playbackActions = play.parentElement;
+  const outlineOptions = nextTopic.parentElement;
+  const nextLabel = nextTopic.querySelector('.control-label');
   const playLabel = byId('prompter-play-label');
   const restart = byId('prompter-restart');
+  const autoWidth = byId('prompter-auto-width');
+  const layoutInputs = {
+    width: byId('prompter-width'), height: byId('prompter-height'),
+    offsetX: byId('prompter-offset-x'), offsetY: byId('prompter-offset-y'), fontScale: byId('prompter-font-scale')
+  };
   const saved = readSaved(prompterKey);
   script.value = typeof saved?.script === 'string' ? saved.script : '';
   hold.checked = saved?.hold === true;
@@ -192,8 +203,38 @@ function setupPrompter() {
   let nextCue = 0;
   let hasContent = false;
 
+  function layoutValues() {
+    return Object.fromEntries(Object.entries(layoutInputs).map(([key, input]) => [key, input.valueAsNumber]));
+  }
+  function showLayout() {
+    const { width, height, offsetX, offsetY, fontScale } = layoutValues();
+    if (autoWidth.checked) reader.style.removeProperty('--reader-width');
+    else reader.style.setProperty('--reader-width', width + '%');
+    reader.style.setProperty('--reader-height', height / 100);
+    reader.style.setProperty('--reader-x', offsetX / 100);
+    reader.style.setProperty('--reader-y', offsetY / 100);
+    reader.style.setProperty('--reader-font', fontScale / 100);
+    const labels = {
+      width: autoWidth.checked ? 'Auto' : width + '%', height: height + '%', fontScale: fontScale + '%',
+      offsetX: offsetX === 0 ? 'Centre' : Math.abs(offsetX) + '% ' + (offsetX < 0 ? 'left' : 'right'),
+      offsetY: offsetY === 0 ? 'Top' : offsetY + '% down'
+    };
+    for (const [key, input] of Object.entries(layoutInputs)) {
+      byId(input.id + '-value').textContent = labels[key];
+      input.setAttribute('aria-valuetext', labels[key]);
+    }
+    if (!reader.hidden) { measure(); writePosition(); }
+  }
+  function restoreLayout(settings) {
+    autoWidth.checked = settings?.autoWidth !== false;
+    for (const [key, { min, max, initial }] of Object.entries(prompterLayout)) {
+      layoutInputs[key].value = savedRate(settings?.[key], min, max, initial);
+    }
+    showLayout();
+  }
   function preferences() {
-    return { script: script.value, speed: rate, wordsPerMinute, hold: hold.checked, karaoke: karaoke.checked };
+    return { script: script.value, speed: rate, wordsPerMinute, hold: hold.checked, karaoke: karaoke.checked,
+      autoWidth: autoWidth.checked, ...layoutValues() };
   }
   function save() {
     try { localStorage.setItem(prompterKey, JSON.stringify(preferences())); }
@@ -207,8 +248,11 @@ function setupPrompter() {
     speedUnit.textContent = karaoke.checked ? 'wpm' : 'px/s';
     speed.setAttribute('aria-valuetext', speed.value + (karaoke.checked ? ' words per minute' : ' pixels per second'));
   }
+  function usesHoldToScroll() {
+    return recordingViewActive() || hold.checked;
+  }
   function showPlaybackState() {
-    const label = hold.checked ? 'Hold to scroll' : frame !== null ? 'Pause scrolling' :
+    const label = usesHoldToScroll() ? 'Hold to scroll' : frame !== null ? 'Pause scrolling' :
       position > 0 && position < limit ? 'Resume scrolling' : 'Start scrolling';
     if (playLabel.textContent !== label) playLabel.textContent = label;
     play.setAttribute('aria-pressed', String(frame !== null));
@@ -296,15 +340,25 @@ function setupPrompter() {
     }
     showingScript = hasScript;
   }
+  function placeNextTopic() {
+    const besideReader = recordingViewActive() && !reader.hidden;
+    const destination = besideReader ? playbackActions : outlineOptions;
+    if (nextTopic.parentElement === destination) return;
+    destination.append(nextTopic);
+    nextLabel.textContent = besideReader ? 'Next outline item' : 'Next topic';
+    nextTopic.title = nextLabel.textContent + ' (N)';
+  }
   function setOpen(open) {
     const opening = open && panel.hidden;
     if (!open) {
       pause();
-      if (panel.contains(document.activeElement) || reader.contains(document.activeElement)) {
+      if (panel.contains(document.activeElement) || reader.contains(document.activeElement) || playbackSlot?.contains(document.activeElement)) {
         focusToolbarControl(toggle);
       }
     }
     panel.hidden = reader.hidden = !open;
+    if (playbackSlot) playbackSlot.hidden = !open;
+    placeNextTopic();
     toggle.setAttribute('aria-expanded', String(open));
     if (open) { updateText(); measure(); }
     const rail = panel.parentElement;
@@ -316,6 +370,13 @@ function setupPrompter() {
   }
   toggle.addEventListener('click', () => setOpen(panel.hidden));
   script.addEventListener('input', () => { save(); updateText(); });
+  for (const input of [autoWidth, ...Object.values(layoutInputs)]) {
+    input.addEventListener('input', () => {
+      if (input === layoutInputs.width) autoWidth.checked = false;
+      showLayout();
+      save();
+    });
+  }
   function updateSpeed(value, syncExact = true) {
     if (karaoke.checked) wordsPerMinute = value;
     else rate = value;
@@ -355,16 +416,16 @@ function setupPrompter() {
     if (heldInputs.delete(source) && !heldInputs.size) pause();
   }
   function scrollShortcut() {
-    if (hold.checked) press('w');
+    if (usesHoldToScroll()) press('w');
     else play.click();
   }
   play.addEventListener('click', () => {
-    if (hold.checked) return;
+    if (usesHoldToScroll()) return;
     if (frame === null) start();
     else pause();
   });
   play.addEventListener('pointerdown', event => {
-    if (!hold.checked || event.button !== 0) return;
+    if (!usesHoldToScroll() || event.button !== 0) return;
     if (event.isTrusted) play.setPointerCapture(event.pointerId);
     press(event.pointerId);
   });
@@ -372,14 +433,14 @@ function setupPrompter() {
     window.addEventListener(event, ({ pointerId }) => release(pointerId), true);
   }
   play.addEventListener('keydown', event => {
-    if (!hold.checked || !['Enter', ' '].includes(event.key) ||
+    if (!usesHoldToScroll() || !['Enter', ' '].includes(event.key) ||
         event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     event.preventDefault();
     if (!event.repeat) press(event.key.toLowerCase());
   });
   window.addEventListener('keyup', event => release(event.key.toLowerCase()), true);
   play.addEventListener('blur', () => { release('enter'); release(' '); });
-  window.addEventListener('blur', () => { if (hold.checked) pause(); });
+  window.addEventListener('blur', () => { if (usesHoldToScroll()) pause(); });
   byId('enable-shortcuts').addEventListener('change', event => { if (!event.target.checked) release('w'); });
   document.addEventListener('focusin', ({ target }) => {
     if (target.isContentEditable || target.closest('textarea, select, input:not([type=range]):not([type=checkbox]):not([type=radio])')) release('w');
@@ -398,6 +459,7 @@ function setupPrompter() {
   document.fonts?.addEventListener('loadingdone', measure);
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   window.addEventListener('pagehide', pause);
+  restoreLayout(saved);
   showSpeed();
   showPlaybackState();
   function restore(settings) {
@@ -409,11 +471,12 @@ function setupPrompter() {
     karaoke.checked = settings.karaoke;
     lastSource = undefined;
     position = lastWritten = viewport.scrollTop = 0;
+    restoreLayout(settings);
     showSpeed();
     updateText(true);
     showPlaybackState();
   }
-  return { updateText, setOpen, scrollShortcut, preferences, restore };
+  return { updateText, setOpen, scrollShortcut, preferences, restore, pause, placeNextTopic };
 }
 
 function scrollProgressAt(time) {
@@ -687,8 +750,53 @@ function setOutlineEditing(editing, focus = true) {
 }
 
 let outlineVisibilityChosen = false;
+const readerSettingsButton = byId('open-reader-settings');
+const readerSettingsPanel = byId('reader-settings-panel');
+const readerAppearance = byId('prompter-appearance');
+const appearanceOrigin = document.createComment('Teleprompter layout in Settings');
+readerAppearance.before(appearanceOrigin);
+let appearanceWasOpen = false;
+let temporaryReader = false;
+
+function setReaderSettingsOpen(open, returnFocus = false) {
+  if (open === !readerSettingsPanel.hidden) return;
+  readerSettingsPanel.hidden = !open;
+  readerSettingsButton.setAttribute('aria-expanded', String(open));
+  if (open) {
+    setOutlineOpen(false);
+    appearanceWasOpen = readerAppearance.open;
+    byId('reader-settings-slot').append(readerAppearance);
+    readerAppearance.open = true;
+    temporaryReader = byId('floating-prompter').hidden;
+    if (temporaryReader) prompter.setOpen(true);
+    byId('reader-settings-heading').focus({ preventScroll: true });
+  } else {
+    appearanceOrigin.after(readerAppearance);
+    readerAppearance.open = appearanceWasOpen;
+    if (temporaryReader) prompter.setOpen(false);
+    temporaryReader = false;
+    if (returnFocus) focusToolbarControl(readerSettingsButton);
+  }
+}
+readerSettingsButton.addEventListener('click', () => setReaderSettingsOpen(readerSettingsPanel.hidden, true));
+byId('close-reader-settings').addEventListener('click', () => setReaderSettingsOpen(false, true));
+byId('toggle-prompter').addEventListener('click', () => { temporaryReader = false; });
+byId('open-welcome')?.addEventListener('click', () => setReaderSettingsOpen(false));
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.key !== 'Escape' || event.isComposing || readerSettingsPanel.hidden ||
+      !(readerSettingsPanel.contains(event.target) || event.target === readerSettingsButton)) return;
+  event.preventDefault();
+  setReaderSettingsOpen(false, true);
+});
+
 function setOutlineOpen(open, userChoice = true) {
   if (userChoice) outlineVisibilityChosen = true;
+  if (open) {
+    const needsFocus = readerSettingsPanel.contains(document.activeElement) || document.activeElement === readerSettingsButton;
+    setReaderSettingsOpen(false);
+    if (needsFocus) focusToolbarControl(outlineButton);
+  }
+  readerSettingsButton.hidden = open;
   if (!open && outlinePanel.contains(document.activeElement)) focusToolbarControl(outlineButton);
   outlinePanel.hidden = !open;
   outlineButton.setAttribute('aria-expanded', String(open));
@@ -996,6 +1104,7 @@ function setCameraState(state, message) {
   const requesting = state === 'requesting';
   const live = state === 'ready' || state === 'recording';
   const finishing = state === 'finishing';
+  restartApp.disabled = preparingRestart || state === 'recording' || finishing;
   if (!live) {
     cameraPicture = 'live';
     frozenPicture = null;
@@ -1010,9 +1119,9 @@ function setCameraState(state, message) {
   if (welcome) {
     byId('load-settings').disabled = byId('open-welcome').disabled = state === 'recording' || finishing;
     if (resetSettings) resetSettings.disabled = undoResetSettings.disabled = state === 'recording' || finishing;
-    if (settingsReading && (state === 'recording' || finishing)) {
-      cancelSettingsRead();
-      settingsNotice('Recording started. Choose the settings file again after the recording finishes.');
+    if (loadDialog.open && (state === 'recording' || finishing)) {
+      closeSettingsLoader();
+      settingsNotice('Recording started. Open Load settings again after the take finishes.');
     }
   }
   recordStatus.textContent = message;
@@ -1159,10 +1268,13 @@ function setRecordingView(active) {
   viewRevision++;
   if (active) priorOutline = { open: !outlinePanel.hidden, chosen: outlineVisibilityChosen };
   workspaceRoot.toggleAttribute('data-recording-view', active);
+  // Entering the hold control starts paused, including when automatic playback was running.
+  prompter.pause();
   for (const { node, slot, origin } of relocatedControls) {
     if (active) slot.append(node);
     else origin.after(node);
   }
+  prompter.placeNextTopic();
   setOutlineOpen(active || priorOutline.open, false);
   if (!active) outlineVisibilityChosen = priorOutline.chosen;
   syncSourceControls();
@@ -1229,6 +1341,7 @@ const shortcutsEnabled = byId('enable-shortcuts');
 const shortcutSetting = 'atlasreid-video-log-shortcuts-enabled';
 shortcutsEnabled.checked = readSaved(shortcutSetting) !== false;
 const welcome = byId('welcome');
+const loadDialog = byId('load-settings-dialog');
 const recorder = byId('recorder');
 const continueSetup = byId('continue-setup');
 const resetSettings = byId('reset-settings');
@@ -1239,17 +1352,51 @@ let hasSetup = [storageKey, outlineKey, prompterKey, timingKey, shortcutSetting,
 let restoreReader = false;
 let welcomeTrigger = null;
 let settingsReadId = 0;
-let settingsReading = false;
+let loadTrigger = null;
 
 function settingsBusy() {
   return cameraState === 'recording' || cameraState === 'finishing';
 }
+restartApp.disabled = false;
+restartApp.addEventListener('click', async () => {
+  if (preparingRestart || settingsBusy()) return;
+  const feedback = byId('update-status');
+  const beforeTake = recordingUrl;
+  preparingRestart = restartApp.disabled = true;
+  feedback.textContent = 'Preparing to restart…';
+  try {
+    const { prepareAppRestart } = await import('./pwa.mjs');
+    await prepareAppRestart();
+    if (settingsBusy() || recordingUrl !== beforeTake) {
+      feedback.textContent = 'Restart postponed. Finish and save your take first.';
+      return;
+    }
+    const losses = [];
+    if (recordingUrl) losses.push('the take in this tab');
+    if (image && !builtinReference) losses.push('your reference image');
+    if (!outlineEdit.hidden && (titleInput.value !== logTitle || outlineText.value !== topics.join('\n'))) {
+      losses.push('unsaved outline edits');
+    }
+    if (losses.length && !window.confirm('Restarting closes ' + losses.join(' and ') + '. Restart anyway?')) {
+      feedback.textContent = 'Restart cancelled.';
+      return;
+    }
+    window.location.reload();
+  } catch (error) {
+    feedback.textContent = error.message || 'Could not restart. Try again when connected.';
+  } finally {
+    preparingRestart = false;
+    restartApp.disabled = settingsBusy();
+  }
+});
 function settingsNotice(message) {
   byId(welcome.hidden ? 'settings-status' : 'welcome-status').textContent = message;
 }
-function cancelSettingsRead() {
+function closeSettingsLoader(returnFocus = false) {
   settingsReadId++;
-  settingsReading = false;
+  if (loadDialog.open) loadDialog.close();
+  if (returnFocus) loadTrigger?.focus({ preventScroll: true });
+  loadTrigger = null;
 }
 function currentSettings(includeDraft = true) {
   return {
@@ -1286,7 +1433,7 @@ function persistSetup(settings) {
   }
 }
 function openRecorder(restoreFocus = false) {
-  cancelSettingsRead();
+  closeSettingsLoader();
   if (welcome.open) welcome.close();
   welcome.hidden = true;
   if (restoreReader) prompter.setOpen(true);
@@ -1301,7 +1448,7 @@ function openRecorder(restoreFocus = false) {
 }
 function openWelcome(trigger = null) {
   if (settingsBusy() || welcome.open) return;
-  cancelSettingsRead();
+  closeSettingsLoader();
   if (cameraState === 'requesting' || cameraState === 'ready') closeCamera('Camera and microphone off.');
   restoreReader = !byId('floating-prompter').hidden;
   if (restoreReader) prompter.setOpen(false);
@@ -1321,11 +1468,11 @@ function dismissWelcome() {
   else applySetup(blankSettings(), 'Blank setup ready.');
 }
 function preferencesOnly(settings) {
-  const { speed, wordsPerMinute, hold, karaoke } = settings.prompter;
+  const { script, ...readerPreferences } = settings.prompter;
   return {
     details: { recordIndicator: settings.details.recordIndicator },
     outline: { mode: settings.outline.mode, spotlightHeld: settings.outline.spotlightHeld },
-    timing: { ...settings.timing }, prompter: { speed, wordsPerMinute, hold, karaoke },
+    timing: { ...settings.timing }, prompter: readerPreferences,
     shortcutsEnabled: settings.shortcutsEnabled
   };
 }
@@ -1347,6 +1494,7 @@ function applyPreferences(settings) {
 function applySetup(settings, message) {
   if (settingsBusy()) return;
   const persisted = persistSetup(settings);
+  setReaderSettingsOpen(false);
   previousPreferences = null;
   if (undoResetSettings) {
     undoResetSettings.hidden = true;
@@ -1380,9 +1528,9 @@ function resetRecorderPreferences(undo) {
     }
     previousPreferences = current;
   } else previousPreferences = null;
-  if (settingsReading) {
-    cancelSettingsRead();
-    settingsNotice('Settings file loading cancelled.');
+  if (loadDialog.open) {
+    closeSettingsLoader();
+    settingsNotice('Settings import cancelled.');
   }
   resetTopicDigits();
   applyPreferences(next);
@@ -1417,10 +1565,119 @@ function saveSettingsFile() {
 }
 if (welcome) {
   const settingsFile = byId('settings-file');
-  const chooseFile = () => { if (!settingsBusy()) settingsFile.click(); };
-  byId('welcome-load').addEventListener('click', chooseFile);
+  const pasteButton = byId('load-settings-clipboard');
+  const pasteForm = byId('load-settings-paste');
+  const pasteField = byId('load-settings-json');
+  const fallback = byId('settings-instructions-fallback');
+  const feedback = byId('load-settings-status');
+
+  function openLoader(event) {
+    if (settingsBusy() || loadDialog.open) return;
+    loadTrigger = event.currentTarget;
+    pasteForm.hidden = fallback.hidden = true;
+    pasteButton.setAttribute('aria-expanded', 'false');
+    pasteField.value = settingsFile.value = feedback.textContent = '';
+    pasteField.removeAttribute('aria-invalid');
+    resetTopicDigits();
+    loadDialog.showModal();
+    loadDialog.scrollTop = 0;
+    byId('load-settings-heading').focus({ preventScroll: true });
+  }
+  function stillReading(id) {
+    return loadDialog.open && !settingsBusy() && id === settingsReadId;
+  }
+  async function loadSettings(source, pasted = false) {
+    if (!loadDialog.open || settingsBusy()) return;
+    const request = ++settingsReadId;
+    const before = JSON.stringify(currentSettings());
+    const referenceRequest = imageRequest;
+    feedback.textContent = 'Reading settings…';
+    try {
+      let json = (typeof source === 'string' ? source : await source.text()).trim();
+      if (!stillReading(request)) return;
+      if (pasted) {
+        // A model may wrap its entire reply in a single Markdown code block.
+        const fenced = /^`{3}(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n`{3}$/i.exec(json);
+        if (fenced) json = fenced[1];
+        if (!json) throw new Error('Paste the settings JSON first.');
+      }
+      let value;
+      try { value = JSON.parse(json); }
+      catch { throw new Error('Use a single JSON settings object.'); }
+      const settings = validateSettings(value);
+      if (JSON.stringify(currentSettings()) !== before || imageRequest !== referenceRequest) {
+        throw new Error('The current setup changed while loading. Try again to replace it.');
+      }
+      applySetup(settings, 'Settings loaded.');
+    } catch (error) {
+      if (!stillReading(request)) return;
+      feedback.textContent = 'Settings could not be loaded. ' + error.message;
+      if (pasted) {
+        pasteField.setAttribute('aria-invalid', 'true');
+        pasteField.focus();
+      }
+    }
+  }
+  byId('load-settings').addEventListener('click', openLoader);
+  byId('welcome-load').addEventListener('click', openLoader);
+  byId('close-load-settings').addEventListener('click', () => closeSettingsLoader(true));
+  loadDialog.addEventListener('cancel', event => { event.preventDefault(); closeSettingsLoader(true); });
+  byId('load-settings-file').addEventListener('click', () => {
+    if (settingsBusy()) return;
+    settingsReadId++;
+    feedback.textContent = '';
+    settingsFile.click();
+  });
+  settingsFile.addEventListener('change', () => {
+    const file = settingsFile.files[0];
+    settingsFile.value = '';
+    if (file) loadSettings(file);
+  });
+  pasteButton.addEventListener('click', async () => {
+    const request = ++settingsReadId;
+    pasteForm.hidden = false;
+    pasteButton.setAttribute('aria-expanded', 'true');
+    pasteField.removeAttribute('aria-invalid');
+    pasteField.focus();
+    feedback.textContent = 'Paste your settings JSON, then choose Load settings.';
+    if (!navigator.clipboard?.readText) return;
+    try {
+      const contents = await navigator.clipboard.readText();
+      if (stillReading(request) && contents.trim()) {
+        pasteField.value = contents;
+        feedback.textContent = 'Clipboard text ready. Choose Load settings to apply it.';
+      }
+    } catch { /* Native paste remains available in the text field. */ }
+  });
+  pasteField.addEventListener('input', () => {
+    // A delayed clipboard permission response must not replace text just entered by hand.
+    settingsReadId++;
+    pasteField.removeAttribute('aria-invalid');
+    feedback.textContent = '';
+  });
+  pasteForm.addEventListener('submit', event => {
+    event.preventDefault();
+    loadSettings(pasteField.value, true);
+  });
+  byId('copy-settings-instructions').addEventListener('click', async () => {
+    const request = ++settingsReadId;
+    const instructions = settingsPrompt();
+    try {
+      await navigator.clipboard.writeText(instructions);
+      if (!stillReading(request)) return;
+      fallback.hidden = true;
+      feedback.textContent = 'Instructions copied. Paste them into your AI chat and describe your video log.';
+    } catch {
+      if (!stillReading(request)) return;
+      const field = byId('settings-ai-instructions');
+      field.value = instructions;
+      fallback.hidden = false;
+      field.focus();
+      field.select();
+      feedback.textContent = 'Copy the selected instructions into your AI chat.';
+    }
+  });
   byId('welcome-save').addEventListener('click', saveSettingsFile);
-  byId('load-settings').addEventListener('click', chooseFile);
   byId('open-welcome').addEventListener('click', event => openWelcome(event.currentTarget));
   continueSetup.addEventListener('click', dismissWelcome);
   byId('dismiss-welcome').addEventListener('click', dismissWelcome);
@@ -1428,32 +1685,6 @@ if (welcome) {
   byId('start-blank').addEventListener('click', () => applySetup(blankSettings(), 'Blank setup ready.'));
   byId('start-example').addEventListener('click', () => applySetup(sampleSettings(), 'Harbour example ready.'));
   byId('save-settings').addEventListener('click', saveSettingsFile);
-  settingsFile.addEventListener('change', async () => {
-    const file = settingsFile.files[0];
-    settingsFile.value = '';
-    if (!file || settingsBusy()) return;
-    const request = ++settingsReadId;
-    const before = JSON.stringify(currentSettings());
-    const referenceRequest = imageRequest;
-    settingsReading = true;
-    settingsNotice('Reading settings…');
-    try {
-      const source = await file.text();
-      if (request !== settingsReadId || settingsBusy()) return;
-      let value;
-      try { value = JSON.parse(source.replace(/^\uFEFF/, '')); }
-      catch { throw new Error('The file does not contain valid JSON.'); }
-      const settings = validateSettings(value);
-      if (JSON.stringify(currentSettings()) !== before || imageRequest !== referenceRequest) {
-        throw new Error('The current setup changed while the file was opening. Choose the file again to replace it.');
-      }
-      applySetup(settings, 'Settings loaded.');
-    } catch (error) {
-      if (request === settingsReadId) settingsNotice('Settings could not be loaded. ' + error.message);
-    } finally {
-      if (request === settingsReadId) settingsReading = false;
-    }
-  });
 }
 // Compact groups hide their individual controls when closed. Return focus to a visible owner.
 function focusToolbarControl(control) {
@@ -1606,7 +1837,7 @@ document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229 ||
       event.getModifierState('AltGraph')) return;
   const key = event.key.toLowerCase();
-  if (!shortcutsEnabled.checked || (welcome && !welcome.hidden)) return;
+  if (!shortcutsEnabled.checked || welcome?.open || loadDialog.open) return;
   const target = event.target;
   if (!(target instanceof Element)) return;
   const typing = target.isContentEditable || target.closest('textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=range])');

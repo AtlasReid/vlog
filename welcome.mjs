@@ -18,7 +18,7 @@ const guide = [
   ]],
   ['Teleprompter', [
     ['toggle-prompter', 'Open or close the private reader'],
-    ['prompter-play', 'Scroll or pause, or hold to scroll'], ['prompter-restart', 'Restart the script']
+    ['prompter-play', 'Hold to scroll in full screen, or use the selected playback mode in setup'], ['prompter-restart', 'Restart the script']
   ]]
 ];
 

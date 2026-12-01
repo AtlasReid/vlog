@@ -11,16 +11,28 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
 }
 *, *::before, *::after { box-sizing: border-box; }
+/* Keep repeated taps from zooming, including inside the scrolling outline and reader. */
+* { touch-action: manipulation; }
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; background: var(--paper); }
 .site-footer {
   flex: none;
-  padding: 6px max(5.3vw, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(5.3vw, env(safe-area-inset-left));
+  padding: 4px max(5.3vw, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(5.3vw, env(safe-area-inset-left));
   border-top: 1px solid var(--rule);
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
 }
+.footer-row, .footer-utilities, .footer-app-status, .footer-actions { display: flex; align-items: center; flex-wrap: wrap; }
+.footer-row { justify-content: space-between; gap: 2px 20px; }
+.footer-utilities { min-width: 0; gap: 2px 16px; }
+.footer-app-status { gap: 2px 8px; }
+.footer-app-status > span + span { border-inline-start: 1px solid var(--rule); padding-inline-start: 8px; }
+.footer-actions { gap: 2px 4px; }
+.footer-actions button { min-height: 44px; padding: 4px 8px; font-size: 12px; border-color: var(--rule); }
+.footer-actions button:disabled { opacity: .55; background: transparent; cursor: default; }
+.footer-feedback { margin: 0; overflow-wrap: anywhere; }
+.footer-feedback:not(:empty) { margin-block: 3px; }
 .icon-definitions { position: absolute; overflow: hidden; pointer-events: none; }
 .masthead {
   padding: max(23px, env(safe-area-inset-top)) max(5.3vw, env(safe-area-inset-right)) 19px max(5.3vw, env(safe-area-inset-left));
@@ -36,7 +48,37 @@ body { margin: 0; min-height: 100vh; background: var(--paper); }
 #workspace-menu button:disabled:hover { background: transparent; }
 #settings-status { margin: 8px 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 #settings-status:empty, #welcome-status:empty { display: none; }
-:root:has(#welcome[open]) { overflow: hidden; }
+:root:has(#welcome[open], #load-settings-dialog[open]) { overflow: hidden; }
+#load-settings-dialog {
+  --load-top: max(12px, env(safe-area-inset-top)); --load-bottom: max(12px, env(safe-area-inset-bottom));
+  --load-left: max(12px, env(safe-area-inset-left)); --load-right: max(12px, env(safe-area-inset-right));
+  position: fixed; inset: var(--load-top) var(--load-right) var(--load-bottom) var(--load-left); margin: auto;
+  width: min(470px, calc(100% - var(--load-left) - var(--load-right))); max-width: none;
+  max-height: calc(100vh - var(--load-top) - var(--load-bottom)); max-height: calc(100dvh - var(--load-top) - var(--load-bottom));
+  overflow: auto; overscroll-behavior: contain; padding: clamp(16px, 3vw, 26px);
+  color: var(--ink); background: var(--paper); border: 1px solid #c4cdc2; border-radius: 12px;
+  box-shadow: 0 20px 64px rgba(16, 31, 28, .22), 0 3px 12px rgba(16, 31, 28, .12);
+}
+#load-settings-dialog::backdrop { background: rgba(24, 42, 39, .38); }
+.load-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#load-settings-heading { margin: 0; font-size: clamp(24px, 3vw, 30px); line-height: 1.1; letter-spacing: -.04em; font-weight: 600; }
+#load-settings-dialog button { min-height: 44px; }
+#close-load-settings { flex: none; color: var(--muted); }
+#load-settings-hint, #load-settings-status { margin: 8px 0 14px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.load-settings-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 6px; }
+.load-settings-options button { justify-content: flex-start; padding-inline: 10px; border-color: var(--rule); }
+#copy-settings-instructions { grid-column: 1 / -1; }
+.load-settings-field { display: grid; gap: 6px; margin-block-start: 14px; padding-block-start: 14px; border-block-start: 1px solid var(--rule); }
+.load-settings-field textarea {
+  display: block; width: 100%; min-width: 0; min-height: 68px; max-height: 35vh; padding: 8px; resize: vertical;
+  border: 1px solid #b9c1b8; border-radius: 4px; background: #fffefa; color: var(--ink);
+  font: 16px/1.4 ui-monospace, Consolas, monospace; user-select: text;
+}
+.load-settings-field textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#submit-load-settings { justify-self: start; padding-inline: 16px; color: var(--paper); background: var(--ink); }
+#submit-load-settings:hover { background: var(--accent); }
+#load-settings-status { margin: 0; overflow-wrap: anywhere; }
+#load-settings-status:not(:empty) { margin-block-start: 12px; }
 #welcome {
   --welcome-pad: clamp(20px, 3vw, 34px);
   position: fixed; inset: 0; margin: auto; width: min(870px, calc(100% - 40px)); max-width: 100%;
@@ -206,6 +248,14 @@ canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; }
 @container preview (min-width: 270px) and (max-width: 335px) {
   .live-toolbar { grid-template-columns: 1fr 1fr minmax(38px, 1.1fr) 1fr 1fr minmax(45px, 1.25fr) minmax(38px, 1.1fr); }
 }
+@container preview (max-width: 609px) {
+  .live-toolbar:has(> #open-reader-settings:not([hidden])) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+@container preview (min-width: 270px) and (max-width: 359px) {
+  .live-toolbar:has(> #open-reader-settings:not([hidden])) .toolbar-group-toggle .control-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
 @media (forced-colors: active) {
   .live-toolbar label:has(input:checked), .live-toolbar button:is([aria-pressed="true"], [aria-expanded="true"]) { outline: 1px solid Highlight; outline-offset: -2px; text-decoration: underline; }
 }
@@ -228,15 +278,27 @@ canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; }
 #fullscreen-status { margin: 5px 0; color: var(--muted); font-size: 13px; }
 #fullscreen-status:empty { display: none; }
 #floating-prompter {
-  position: fixed; z-index: 5; top: max(4px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-  width: clamp(300px, 26vw, 450px); max-width: calc(100% - 24px); overflow: hidden;
+  --auto-width: clamp(300px, 26vw, 450px);
+  --safe-left: max(12px, env(safe-area-inset-left)); --safe-right: max(12px, env(safe-area-inset-right));
+  --available-width: calc(100% - var(--safe-left) - var(--safe-right));
+  /* At full width, make room on the opposite side when the presenter moves the reader. */
+  --side-room: calc(.24 * max(var(--reader-x, 0), 0 - var(--reader-x, 0)));
+  --box-width: min(var(--reader-width, var(--auto-width)), calc(var(--available-width) * (1 - var(--side-room))));
+  --box-left: calc(var(--safe-left) + (var(--available-width) - var(--box-width)) * (1 + var(--reader-x, 0)) / 2);
+  --top-offset: calc(var(--reader-y, 0) * min(9dvh, 80px));
+  position: fixed; z-index: 5; top: calc(max(4px, env(safe-area-inset-top)) + var(--top-offset)); left: var(--box-left);
+  width: var(--box-width); overflow: hidden;
   color: var(--paper); background: var(--ink); border: 1px solid #435754; border-radius: 6px;
   box-shadow: 0 3px 12px rgba(15, 34, 31, .16);
 }
 #prompter-viewport {
-  max-height: calc(2.5em + 6px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  --base-font: 18px; --text-window: 2.5em; --text-padding: 6px;
+  --window-cap: max(48px, 22dvh);
+  min-height: min(calc((1lh + var(--text-padding)) * var(--reader-height, 1)), var(--window-cap));
+  max-height: min(calc((var(--text-window) + var(--text-padding)) * var(--reader-height, 1)), var(--window-cap));
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: #899a90 transparent; overflow-anchor: none;
-  font-size: 18px; line-height: 1.25; font-weight: 550; text-align: start;
+  font-size: calc(var(--base-font) * var(--reader-font, 1)); line-height: 1.25; font-weight: 550; text-align: start;
 }
 #prompter-viewport:focus-visible { outline: 2px solid #c6d9b8; outline-offset: -3px; }
 #prompter-text { padding: 3px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -248,13 +310,15 @@ canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; }
   #prompter-text .prompter-word.is-current { outline: 2px solid Highlight; text-decoration: underline; }
 }
 @media (min-width: 1260px) {
-  #prompter-viewport { max-height: calc(3.9em + 8px); font-size: clamp(20px, 1.45vw, 25px); line-height: 1.3; }
+  #prompter-viewport { --text-window: 3.9em; --text-padding: 8px; --base-font: clamp(20px, 1.45vw, 25px); line-height: 1.3; }
   #prompter-text { padding: 4px 14px; }
 }
 @media (max-width: 639px) {
   #floating-prompter {
-    position: sticky; top: env(safe-area-inset-top, 0px); left: auto; transform: none;
-    width: min(100% - 32px, 380px); margin: 0 auto;
+    --auto-width: 380px;
+    --safe-left: max(16px, env(safe-area-inset-left)); --safe-right: max(16px, env(safe-area-inset-right));
+    position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--top-offset)); left: auto;
+    margin: var(--top-offset) 0 0 var(--box-left);
   }
   :root:has(#floating-prompter:not([hidden])) { scroll-padding-top: calc(54px + env(safe-area-inset-top)); }
 }
@@ -277,6 +341,19 @@ canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; }
 #prompter-speed-unit { color: var(--muted); font-size: 12px; }
 .prompter-option { display: flex; align-items: center; gap: 7px; min-height: 34px; cursor: pointer; }
 .prompter-option input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+#prompter-appearance { margin-top: 8px; border-top: 1px solid var(--rule); }
+#prompter-appearance > summary {
+  display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 44px;
+  padding: 10px 0; list-style: none; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+#prompter-appearance > summary::-webkit-details-marker { display: none; }
+#prompter-appearance[open] > summary svg { transform: rotate(180deg); }
+#prompter-appearance :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.reader-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 2px 20px; max-width: 550px; padding: 4px 0 8px; }
+.reader-sliders > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 5px; min-width: 0; }
+.reader-sliders label { font-size: 13px; font-weight: 550; }
+.reader-sliders output { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.reader-sliders input { grid-column: 1 / -1; width: 100%; height: 30px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 #prompter-panel:has(#prompter-hold:checked) #prompter-play { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .prompter-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .prompter-actions button { min-height: 34px; border-color: var(--rule); }
@@ -333,6 +410,12 @@ input[type="text"], input:not([type]) { width: 100%; height: 40px; border: 1px s
 #select-title::after { margin-left: auto; }
 #select-title[aria-pressed="true"] { background: #e8ece5; border-left-color: var(--accent); }
 .outline-heading h2 { font-size: 16px; line-height: 1.2; margin: 0; }
+#reader-settings-panel { overflow: hidden; }
+#reader-settings-panel .outline-heading { padding-block-end: 4px; }
+#close-reader-settings { flex: none; width: 38px; min-height: 36px; padding: 0; }
+#reader-settings-slot { min-height: 0; overflow: auto; padding: 0 3px; overscroll-behavior: contain; }
+#reader-settings-slot > #prompter-appearance { margin: 0; border: 0; }
+#reader-settings-slot > #prompter-appearance > summary { display: none; }
 #outline-position { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
 #outline-list { list-style: none; margin: 6px 0; padding: 2px; counter-reset: topic; overflow: auto; overscroll-behavior: contain; }
 #outline-list li { counter-increment: topic; }
@@ -373,7 +456,6 @@ input[type="text"], input:not([type]) { width: 100%; height: 40px; border: 1px s
 .setup-tools > button, .setup-tools > label { justify-content: flex-start; min-width: 0; min-height: 36px; padding-inline: 8px; }
 .setup-tools [data-keyhint]::after { margin-inline-start: auto; }
 .setup-tools .export { margin: 0; }
-#recorder-settings .pwa-status { margin-top: 8px; border-top: 1px solid var(--rule); padding-top: 10px; }
 #reset-settings-hint, #reset-settings-status { margin: 8px 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
 #reset-settings-status:empty { display: none; }
 .reset-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -404,10 +486,10 @@ input[type="text"], input:not([type]) { width: 100%; height: 40px; border: 1px s
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 999px) {
   .masthead { padding-block: max(8px, env(safe-area-inset-top)) 8px; }
   #floating-prompter {
-    position: fixed; top: max(3px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-    width: clamp(155px, 36vw, 300px); margin: 0;
+    --auto-width: clamp(155px, 36vw, 300px);
+    position: fixed; top: calc(max(3px, env(safe-area-inset-top)) + var(--top-offset)); left: var(--box-left); margin: 0;
   }
-  #prompter-viewport { font-size: clamp(14px, 2vw, 17px); }
+  #prompter-viewport { --base-font: clamp(14px, 2vw, 17px); }
   body:has(#floating-prompter:not([hidden])) #workspace-menu button span { display: none; }
   main { margin-block-start: 8px; }
   .frame-heading, .preview-stack { width: min(100%, max(240px, calc((100svh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9))); margin-inline: auto; }
@@ -457,9 +539,6 @@ input[type="text"], input:not([type]) { width: 100%; height: 40px; border: 1px s
   .outline-rail .outline-actions button { min-height: 35px; padding-inline: 5px; gap: 4px; }
   #recorded-log { width: 100%; }
 }
-.pwa-status { display: grid; gap: 2px; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.pwa-status strong { color: var(--ink); font-size: 12px; font-weight: 600; }
-
 .picture-icon, .reader-action-icon, .camera-setup-icon, #reader-actions-slot:empty, #recording-feedback:empty { display: none; }
 
 /* The recording workspace also fits devices that keep the browser chrome visible. */
@@ -474,16 +553,18 @@ html[data-recording-view] #recorder {
   display: grid; grid-template: "preview" auto "outline" minmax(0, 1fr) / minmax(0, 1fr); gap: 4px;
   flex: 1 1 0; min-height: 0; width: 100%; margin: 0; padding: 0; overflow: hidden;
 }
-html[data-recording-view] #recorder:has(#outline-panel[hidden]) { grid-template: "preview" minmax(0, 1fr) / minmax(0, 1fr); }
-html[data-recording-view] #recorder .outline-rail:has(#outline-panel[hidden]) { display: none; }
+html[data-recording-view] #recorder:has(#outline-panel[hidden] + #reader-settings-panel[hidden]) { grid-template: "preview" minmax(0, 1fr) / minmax(0, 1fr); }
+html[data-recording-view] #recorder .outline-rail:has(#outline-panel[hidden] + #reader-settings-panel[hidden]) { display: none; }
 html[data-recording-view] #recorder .preview-region { grid-area: preview; min-width: 0; min-height: 0; container-type: normal; }
 html[data-recording-view] #recorder .preview-stack { width: 100%; min-width: 0; margin: 0; }
 html[data-recording-view] #recorder .artboard { position: relative; width: 100%; margin-inline: auto; outline: 0; }
 
 html[data-recording-view] #recorder .live-toolbar {
-  display: grid; grid-template-columns: repeat(13, minmax(0, 72px)); grid-auto-rows: 44px;
+  display: grid; grid-template-columns: repeat(calc(12 + var(--settings-column, 0) + var(--next-column, 1)), minmax(0, 72px)); grid-auto-rows: 44px;
   justify-content: center; align-items: stretch; gap: 2px; margin-top: 4px; padding: 2px; border-radius: 5px;
 }
+html[data-recording-view] #recorder .live-toolbar:has(> #open-reader-settings:not([hidden])) { --settings-column: 1; }
+html[data-recording-view] #recorder .live-toolbar:has(#reader-actions-slot #next-topic) { --next-column: 0; }
 html[data-recording-view] #recorder .toolbar-group,
 html[data-recording-view] #recorder .toolbar-group .toolbar-group-options { display: contents; }
 html[data-recording-view] #recorder .toolbar-group-toggle { display: none; }
@@ -496,8 +577,7 @@ html[data-recording-view] #recorder .outline-display { grid-column: span 2; }
 html[data-recording-view] #recorder :is(.picture-options, .outline-display) {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 100%;
 }
-html[data-recording-view] #recorder .live-toolbar :is(.control-label, .picture-options label > span),
-html[data-recording-view] #reader-actions-slot .reader-action-label {
+html[data-recording-view] #recorder .live-toolbar :is(.control-label, .picture-options label > span) {
   position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 html[data-recording-view] .live-toolbar .picture-icon {
@@ -511,28 +591,38 @@ html[data-recording-view] #record-log.needs-camera .record-icon { display: none;
 }
 @container preview (width < 560px) {
   html[data-recording-view] #recorder .live-toolbar { grid-template-columns: repeat(7, minmax(0, 72px)); }
-  html[data-recording-view] #recorder #next-topic { grid-column: span 2; }
+  html[data-recording-view] #recorder .live-toolbar:has(> #open-reader-settings[hidden]):has(#reader-actions-slot #next-topic) { grid-template-columns: repeat(6, minmax(0, 72px)); }
+  html[data-recording-view] #recorder .live-toolbar:has(> #open-reader-settings[hidden]) #outline-options > #next-topic { grid-column: span 2; }
 }
 
 html[data-recording-view] #floating-prompter {
+  --auto-width: 100%; --safe-left: 0px; --safe-right: 0px;
+  --top-offset: calc(var(--reader-y, 0) * min(6dvh, 56px));
   position: static; display: flex; flex: none; align-items: center; gap: 2px;
-  width: 100%; max-width: none; min-width: 0; margin: 0; transform: none; border: 0; border-radius: 0; box-shadow: none;
+  min-width: 0; margin: var(--top-offset) 0 0 var(--box-left); border: 0; border-radius: 0; box-shadow: none;
 }
 html[data-recording-view] #prompter-viewport {
-  flex: 1 1 auto; min-width: 0; max-height: calc(2.5em + 8px); font-size: clamp(16px, 2vw, 24px); line-height: 1.25;
+  --base-font: clamp(16px, 2vw, 24px); --text-window: 2.5em; --text-padding: 8px;
+  flex: 1 1 auto; min-width: 0; line-height: 1.25;
 }
 html[data-recording-view] #prompter-text { padding: 4px clamp(8px, 1.2vw, 20px); }
-html[data-recording-view] #reader-actions-slot { flex: none; }
-html[data-recording-view] #reader-actions-slot .prompter-actions { display: flex; flex-wrap: nowrap; gap: 2px; margin: 0; padding: 2px; }
-html[data-recording-view] #reader-actions-slot button {
-  position: relative; width: 40px; height: 40px; min-height: 40px; padding: 0;
-  border-color: #74867c; color: var(--paper); background: transparent;
+html[data-recording-view] #reader-actions-slot { grid-column: 1 / -1; min-width: 0; }
+html[data-recording-view] #reader-actions-slot .prompter-actions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; height: 100%; margin: 0;
 }
-html[data-recording-view] #reader-actions-slot button:enabled:hover,
-html[data-recording-view] #reader-actions-slot button[aria-pressed="true"] { background: #415b51; }
-html[data-recording-view] #reader-actions-slot button:focus-visible { outline-color: var(--paper); outline-offset: -3px; }
+html[data-recording-view] #recorder #reader-actions-slot button {
+  width: 100%; min-width: 0; min-height: 44px; padding-inline: 4px; gap: 5px; white-space: normal;
+  color: var(--ink); background: var(--paper); border-color: var(--rule);
+}
+html[data-recording-view] #recorder #reader-actions-slot button:enabled:hover { background: #e3e9df; }
+html[data-recording-view] #recorder #reader-actions-slot button[aria-pressed="true"] {
+  background: var(--ink); color: var(--paper); border-color: var(--ink);
+}
+html[data-recording-view] #reader-actions-slot button[aria-pressed="true"]:focus-visible { outline-color: var(--paper); }
 html[data-recording-view] #reader-actions-slot button::after { content: none; }
-html[data-recording-view]:has(#prompter-hold:checked) #reader-actions-slot #prompter-play {
+html[data-recording-view] #reader-actions-slot #next-topic .control-label { all: unset; }
+html[data-recording-view] #reader-actions-slot #prompter-restart { display: none; }
+html[data-recording-view] #reader-actions-slot #prompter-play {
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 html[data-recording-view] #reader-actions-slot .reader-action-icon { display: block; }
@@ -556,13 +646,24 @@ html[data-recording-view] #recording-feedback:not([data-camera-state="idle"], [d
 html[data-recording-view] #recorder .outline-rail {
   grid-area: outline; display: flex; min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden;
 }
-html[data-recording-view] #recorder #outline-panel {
+html[data-recording-view] #recorder :is(#outline-panel, #reader-settings-panel) {
   flex: 1 1 auto; min-height: 0; max-height: 100%; margin: 0; padding: 8px; overflow: hidden;
 }
 html[data-recording-view] #outline-read { flex: 1 1 auto; min-height: 0; }
+html[data-recording-view] #outline-read > .outline-actions { display: none; }
 html[data-recording-view] #select-title { flex: none; margin-top: 3px; }
 html[data-recording-view] #recorder #outline-list { flex: 1 1 auto; min-height: 0; max-height: none; margin-block: 3px; overflow: auto; }
 html[data-recording-view] #outline-edit { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+@media (orientation: portrait) {
+  html[data-recording-view] #recorder:has(#reader-settings-panel:not([hidden])) { container-type: size; }
+  html[data-recording-view] #recorder:has(#reader-settings-panel:not([hidden])) .artboard {
+    /* Leave room for the settings header and sliders even with a large reader on a short phone. */
+    width: min(100%, max(0px, calc((100cqh - min(34cqh, 210px) - var(--reader-controls-reserve, 100px)) * 16 / 9)));
+  }
+  html[data-recording-view] #recorder:has(#reader-settings-panel:not([hidden])):has(#reader-actions-slot:not([hidden])) .artboard {
+    --reader-controls-reserve: 146px;
+  }
+}
 @container (max-width: 235px) {
   html[data-recording-view] #select-title { gap: 5px; padding-inline: 5px; }
   html[data-recording-view] #select-title::after { content: none; }
@@ -572,21 +673,28 @@ html[data-recording-view] #outline-edit { min-height: 0; overflow: auto; overscr
   html[data-recording-view] #recorder {
     display: flex; flex-direction: row; align-items: stretch; justify-content: center;
     container: recording-workspace / size;
+    --playback-row-height: 0px;
+  }
+  html[data-recording-view] #recorder:has(#reader-actions-slot:not([hidden]) > .prompter-actions) {
+    --playback-row-height: 46px;
   }
   html[data-recording-view] #recorder .preview-region {
     /* Give the outline the space left by a height-limited picture. Keep enough width for the controls. */
     --control-width: 570px; --control-height: 54px;
     flex: none;
-    width: min(calc(100% - clamp(168px, 22%, 360px) - 4px), max(var(--control-width), calc((100cqh - var(--control-height)) * 16 / 9)));
+    width: min(calc(100% - clamp(168px, 22%, 360px) - 4px), max(var(--control-width), calc((100cqh - var(--control-height) - var(--playback-row-height)) * 16 / 9)));
     container: recording-area / size; display: flex; flex-direction: column; justify-content: center;
   }
-  html[data-recording-view] #recorder:has(#outline-panel[hidden]) .preview-region { flex: 1 1 100%; width: 100%; }
+  html[data-recording-view] #recorder:has(#outline-panel[hidden] + #reader-settings-panel[hidden]) .preview-region { flex: 1 1 100%; width: 100%; }
   html[data-recording-view] #recorder .outline-rail { flex: 1 1 0; max-width: min(50%, 520px); }
   @container recording-workspace (width < 732px) {
     html[data-recording-view] #recorder .preview-region { --control-width: 312px; --control-height: 100px; }
   }
-  html[data-recording-view] #recorder .artboard { width: min(100%, max(0px, calc((100cqh - 54px) * 16 / 9))); }
+  html[data-recording-view] #recorder .artboard {
+    --live-controls-height: 54px;
+    width: min(100%, max(0px, calc((100cqh - var(--live-controls-height) - var(--playback-row-height)) * 16 / 9)));
+  }
   @container recording-area (width < 560px) {
-    html[data-recording-view] #recorder .artboard { width: min(100%, max(0px, calc((100cqh - 100px) * 16 / 9))); }
+    html[data-recording-view] #recorder .artboard { --live-controls-height: 100px; }
   }
 }
